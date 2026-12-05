@@ -27,6 +27,9 @@ const periodEnd = () => import("./pages/PeriodEnd");
 const tax = () => import("./pages/Tax");
 const messaging = () => import("./pages/Messaging");
 const delegations = () => import("./pages/Delegations");
+const planning = () => import("./pages/Planning");
+const assets = () => import("./pages/Assets");
+const claims = () => import("./pages/Claims");
 
 const essentialsRoutes: RouteObject[] = [
   { path: "recurring-journals", ...lazyPage(periodEnd, "RecurringJournals") },
@@ -44,6 +47,28 @@ const essentialsRoutes: RouteObject[] = [
   { path: "reminders", ...lazyPage(messaging, "Reminders") },
   { path: "emails", ...lazyPage(messaging, "Emails") },
   { path: "delegations", ...lazyPage(delegations, "Delegations") },
+];
+
+/** Professional edition. The API answers 403 edition_required when the company's edition lacks the feature. */
+const professionalRoutes: RouteObject[] = [
+  { path: "dimensions", ...lazyPage(planning, "Dimensions") },
+  { path: "budgets", ...lazyPage(planning, "Budgets") },
+  { path: "budgets/new", ...lazyPage(planning, "BudgetForm") },
+  { path: "budgets/:id", ...lazyPage(planning, "BudgetDetail") },
+  { path: "reports/budget-vs-actual", ...lazyPage(planning, "BudgetVsActualPage") },
+  { path: "reports/rolling-forecast", ...lazyPage(planning, "RollingForecastPage") },
+  { path: "reports/project-profitability", ...lazyPage(planning, "ProjectProfitabilityPage") },
+  { path: "asset-categories", ...lazyPage(assets, "AssetCategories") },
+  { path: "fixed-assets", ...lazyPage(assets, "FixedAssets") },
+  { path: "fixed-assets/new", ...lazyPage(assets, "FixedAssetForm") },
+  { path: "fixed-assets/depreciation", ...lazyPage(assets, "Depreciation") },
+  { path: "fixed-assets/reports", ...lazyPage(assets, "AssetReports") },
+  { path: "fixed-assets/:id", ...lazyPage(assets, "FixedAssetDetail") },
+  { path: "fixed-assets/:id/edit", ...lazyPage(assets, "FixedAssetForm") },
+  { path: "expense-claims", ...lazyPage(claims, "ExpenseClaims") },
+  { path: "expense-claims/new", ...lazyPage(claims, "ExpenseClaimForm") },
+  { path: "expense-claims/:id", ...lazyPage(claims, "ExpenseClaimDetail") },
+  { path: "expense-claims/:id/edit", ...lazyPage(claims, "ExpenseClaimForm") },
 ];
 
 const queryClient = new QueryClient({
@@ -106,6 +131,7 @@ export const routes: RouteObject[] = [
           { path: "periods", element: <Periods /> },
           { path: "imports", element: <Imports /> },
           ...essentialsRoutes,
+          ...professionalRoutes,
         ],
       },
       { path: "*", element: <Navigate to="/" replace /> },
