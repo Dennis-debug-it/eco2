@@ -20,6 +20,7 @@ public static class DependencyInjection
             options.AddInterceptors(new TenantConnectionInterceptor(provider.GetRequiredService<ICurrentUser>()));
         });
 
+        services.AddScoped<TenantScope>();
         services.AddScoped<CompanyContext>();
         services.AddScoped<SetupService>();
         services.AddScoped<AccountService>();
@@ -38,6 +39,11 @@ public static class DependencyInjection
         services.AddScoped<Services.Trade.TradeDocumentService>();
         services.AddScoped<Services.Trade.SettlementService>();
         services.AddScoped<TradeReports>();
+        services.AddScoped<Services.Banking.BankAccountService>();
+        services.AddScoped<Services.Banking.CashService>();
+        services.AddScoped<Services.Banking.StatementService>();
+        services.AddScoped<Services.Banking.BankReconciliationService>();
+        services.AddScoped<Services.Banking.MpesaService>();
         return services;
     }
 

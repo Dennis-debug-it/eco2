@@ -41,6 +41,18 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<Domain.Trade.SettlementWithholding> SettlementWithholdings => Set<Domain.Trade.SettlementWithholding>();
     public DbSet<Domain.Trade.SettlementLine> SettlementLines => Set<Domain.Trade.SettlementLine>();
     public DbSet<Domain.Trade.Allocation> Allocations => Set<Domain.Trade.Allocation>();
+    public DbSet<Domain.Banking.BankAccount> BankAccounts => Set<Domain.Banking.BankAccount>();
+    public DbSet<Domain.Banking.BankTransfer> BankTransfers => Set<Domain.Banking.BankTransfer>();
+    public DbSet<Domain.Banking.CashbookEntry> CashbookEntries => Set<Domain.Banking.CashbookEntry>();
+    public DbSet<Domain.Banking.CashbookLine> CashbookLines => Set<Domain.Banking.CashbookLine>();
+    public DbSet<Domain.Banking.BankStatementImport> BankStatementImports => Set<Domain.Banking.BankStatementImport>();
+    public DbSet<Domain.Banking.BankStatementLine> BankStatementLines => Set<Domain.Banking.BankStatementLine>();
+    public DbSet<Domain.Banking.BankReconciliation> BankReconciliations => Set<Domain.Banking.BankReconciliation>();
+
+    /// <summary>Not tenant-owned: looked up by callback secret to find the tenant. Always filter by tenant when listing.</summary>
+    public DbSet<Domain.Banking.MpesaEndpoint> MpesaEndpoints => Set<Domain.Banking.MpesaEndpoint>();
+
+    public DbSet<Domain.Banking.MpesaTransaction> MpesaTransactions => Set<Domain.Banking.MpesaTransaction>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

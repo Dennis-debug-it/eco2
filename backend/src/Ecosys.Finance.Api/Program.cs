@@ -17,6 +17,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddFinanceInfrastructure(connectionString);
 builder.Services.AddFinanceAuth(builder.Configuration);
+builder.Services.AddHostedService<Ecosys.Finance.Infrastructure.Services.Banking.MpesaRetryService>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
