@@ -49,12 +49,21 @@ public static class Permissions
     /// <summary>Attach supporting documents to records, and remove them (with a reason).</summary>
     public const string AttachmentsManage = "finance.attachments.manage";
 
+    /// <summary>Set up cost centres, departments and projects, and which accounts require them.</summary>
+    public const string DimensionsManage = "finance.dimensions.manage";
+
+    /// <summary>Prepare budgets and forecasts, and submit them for approval.</summary>
+    public const string BudgetsManage = "finance.budgets.manage";
+
+    /// <summary>Approve or return a submitted budget or forecast. Not the person who prepared or submitted it.</summary>
+    public const string BudgetsApprove = "finance.budgets.approve";
+
     public static readonly IReadOnlyList<string> Every =
     [
         SetupManage, AccountsManage, PeriodsClose, PeriodsReopen, JournalsCreate,
         JournalsApprove, JournalsReverse, PostingsSystem, LedgerView, AuditView, TaxManage, YearEndClose,
         ReceivablesManage, ReceivablesCreditOverride, PayablesManage, PayablesApprove, CashManage, CashReconcile,
-        MigrationManage, RevaluationRun, AttachmentsManage,
+        MigrationManage, RevaluationRun, AttachmentsManage, DimensionsManage, BudgetsManage, BudgetsApprove,
     ];
 
     public static bool Has(System.Security.Claims.ClaimsPrincipal user, string permission) =>

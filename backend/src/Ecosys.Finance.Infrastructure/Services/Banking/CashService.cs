@@ -90,9 +90,9 @@ public sealed class CashService(
         var bank = await banks.GetAsync(companyId, request.BankAccountId, ct);
         var currencies = await companies.CurrenciesAsync(company, ct);
         var rate = request.ExchangeRate ?? await resolver.ExchangeRateAsync(company, bank.CurrencyCode, request.Date, ct);
-        var lines = (request.Lines ?? []).Select(l => new CashbookLineSpec(l.AccountId, l.Description, l.Amount, l.TaxCodeId, l.BranchId)).ToList();
+        var lines = (request.Lines ?? []).Select(l => new CashbookLineSpec(l.AccountId, l.Description, l.Amount, l.TaxCodeId, l.BranchId, l.Dimensions)).ToList();
 
-        await resolver.ValidateAsync(companyId, lines.Select(l => (l.AccountId, bank.CurrencyCode, l.BranchId)), JournalType.System, ct);
+        await resolver.ValidateAsync(companyId, lines.Select(l => new LineCheck(l.AccountId, bank.CurrencyCode, l.BranchId, l.Dimensions)), JournalType.System, ct);
         var ids = lines.Select(l => l.AccountId).ToList();
         if (await db.Accounts.AsNoTracking().Where(a => ids.Contains(a.Id) && a.IsControlAccount).Select(a => a.Code).FirstOrDefaultAsync(ct) is { } control)
             throw new DomainException("control_account", $"Account {control} is a control account. Use a receipt or payment instead.");

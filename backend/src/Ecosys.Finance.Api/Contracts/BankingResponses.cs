@@ -23,7 +23,8 @@ public sealed record TransferResponse(
         t.ToAmount, t.FromRate, t.ToRate, t.Reference, t.Description, t.JournalId, t.VoidDate, t.VoidReason);
 }
 
-public sealed record CashbookLineResponse(int LineNumber, Guid AccountId, string Description, decimal Amount, Guid? TaxCodeId, decimal TaxAmount, Guid? BranchId);
+public sealed record CashbookLineResponse(int LineNumber, Guid AccountId, string Description, decimal Amount, Guid? TaxCodeId, decimal TaxAmount, Guid? BranchId,
+    Guid? CostCentreId = null, Guid? DepartmentId = null, Guid? ProjectId = null);
 
 public sealed record CashbookEntryResponse(
     Guid Id, string? Number, Guid BankAccountId, CashDirection Direction, DateOnly Date, string CurrencyCode, decimal ExchangeRate,
@@ -31,7 +32,8 @@ public sealed record CashbookEntryResponse(
 {
     public static CashbookEntryResponse From(CashbookEntry e) => new(e.Id, e.Number, e.BankAccountId, e.Direction, e.Date, e.CurrencyCode,
         e.ExchangeRate, e.Reference, e.Description, e.Total, e.JournalId, e.VoidDate, e.VoidReason,
-        e.Lines.OrderBy(l => l.LineNumber).Select(l => new CashbookLineResponse(l.LineNumber, l.AccountId, l.Description, l.Amount, l.TaxCodeId, l.TaxAmount, l.BranchId)).ToList());
+        e.Lines.OrderBy(l => l.LineNumber).Select(l => new CashbookLineResponse(l.LineNumber, l.AccountId, l.Description, l.Amount, l.TaxCodeId, l.TaxAmount, l.BranchId,
+            l.CostCentreId, l.DepartmentId, l.ProjectId)).ToList());
 }
 
 public sealed record StatementLineResponse(

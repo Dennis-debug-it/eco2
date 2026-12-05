@@ -72,6 +72,11 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<Domain.Approvals.ApprovalDelegation> ApprovalDelegations => Set<Domain.Approvals.ApprovalDelegation>();
     public DbSet<Domain.Approvals.DelegatedApproval> DelegatedApprovals => Set<Domain.Approvals.DelegatedApproval>();
 
+    // Dimensions, budgets and forecasts
+    public DbSet<Domain.Dimensions.Dimension> Dimensions => Set<Domain.Dimensions.Dimension>();
+    public DbSet<Domain.Dimensions.DimensionRule> DimensionRules => Set<Domain.Dimensions.DimensionRule>();
+    public DbSet<Domain.Budgets.Budget> Budgets => Set<Domain.Budgets.Budget>();
+
     // Attachments
     public DbSet<Domain.Documents.Attachment> Attachments => Set<Domain.Documents.Attachment>();
     public DbSet<Domain.Documents.StoredFile> StoredFiles => Set<Domain.Documents.StoredFile>();

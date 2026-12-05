@@ -13,6 +13,7 @@ public static class Audiences
     public const string PayablesApprovers = "finance.payables.approve";
     public const string TaxManagers = "finance.tax.manage";
     public const string CashManagers = "finance.cash.manage";
+    public const string BudgetApprovers = "finance.budgets.approve";
 }
 
 public sealed record NotificationItem(Notification Notification, bool IsRead);

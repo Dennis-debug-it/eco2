@@ -99,6 +99,9 @@ In production, set `Auth:Authority` to the Ecosys authentication server (OpenID 
 | `finance.postings.system` | Use the posting API (for integrations) |
 | `finance.audit.view` | Read the audit trail |
 | `finance.attachments.manage` | Attach and remove supporting documents |
+| `finance.dimensions.manage` | Cost centres, departments, projects and the dimensions accounts require |
+| `finance.budgets.manage` | Prepare, import, submit, revise and roll forward budgets and forecasts |
+| `finance.budgets.approve` | Approve or return budgets and forecasts (not one the user prepared or submitted) |
 
 ## API
 
@@ -146,6 +149,9 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `GET …/exports/{report}.{pdf\|xlsx}` | Reports as PDF or Excel: `trial-balance`, `profit-and-loss`, `balance-sheet`, `cash-flow`, `ageing`, `vat-return`, `withholdings`, `account-ledger` |
 | `GET …/{documents}/{id}/pdf`; `GET …/customers/{id}/statement.pdf` | Tax invoice, credit note or bill as PDF; party statement PDF |
 | `GET, POST …/attachments`; `GET …/attachments/{id}/content`; `POST …/attachments/{id}/remove` | Supporting documents (PDF, images, Office, CSV; 10 MB). Removal keeps the file for the retention period. |
+| `…/dimensions`: `GET ?type=`, `POST`; `GET, PUT /{id}`; `PUT /{id}/project`; `GET, PUT /rules` | Cost centres, departments and projects; accounts that require them. Lines take `costCentreId`, `departmentId`, `projectId`. |
+| `…/budgets`: `GET ?fiscalYearId=&kind=`, `POST`; `GET, PUT, DELETE /{id}`; `GET /template.csv`; `POST /{id}/import`, `/submit`, `/return`, `/approve`, `/revise`, `/roll-forward` | Budgets and forecasts by account, period and dimension |
+| `GET …/reports/budget-vs-actual?budgetId=&throughPeriod=`, `…/rolling-forecast?forecastId=&asOf=`, `…/project-profitability?from=&to=` | Planning reports. Budget vs actual and the profit and loss take `branchId`, `costCentreId`, `departmentId`, `projectId`. |
 | `GET /audit?entityType=&entityId=` | Audit trail |
 
 Errors are RFC 9457 problem responses with a stable `code`, such as `unbalanced`, `period_closed`, `segregation_of_duties`, `control_account` or `idempotency_key_reused`.

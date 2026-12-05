@@ -148,7 +148,7 @@ public sealed class RecurringJournalService(
                     var date = template.NextRunDate!.Value;
                     var number = template.PostedCount + 1;
                     var lines = template.Lines
-                        .Select(l => new JournalLineSpec(l.AccountId, l.Debit, l.Credit, company.BaseCurrency, 1m, l.BranchId, l.Description))
+                        .Select(l => new JournalLineSpec(l.AccountId, l.Debit, l.Credit, company.BaseCurrency, 1m, l.BranchId, l.Description, Dimensions: l.Dimensions))
                         .ToList();
                     await engine.PostDocumentAsync(company, new DocumentPosting("GL", Truncate($"{template.Name} #{number}", 100),
                         $"{KeyPrefix(template.Id)}{template.PostedCount}", date, template.Description, template.Reference, lines), ct);
@@ -184,7 +184,7 @@ public sealed class RecurringJournalService(
             throw new DomainException("validation", "A journal needs at least two lines.");
         var company = await companies.GetAsync(companyId, ct);
         // Checked as a manual journal: a recurring journal may not post to control accounts.
-        await resolver.ValidateAsync(companyId, lines.Select(l => (l.AccountId, company.BaseCurrency, l.BranchId)), JournalType.Manual, ct);
+        await resolver.ValidateAsync(companyId, lines.Select(l => new LineCheck(l.AccountId, company.BaseCurrency, l.BranchId, l.Dimensions)), JournalType.Manual, ct);
     }
 
     private async Task<RecurringJournal> ChangeAsync(Guid companyId, Guid id, Action<RecurringJournal> change, CancellationToken ct)

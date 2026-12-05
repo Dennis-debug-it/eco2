@@ -133,7 +133,7 @@ public sealed class RecurringInvoiceService(
                     var date = template.NextRunDate!.Value;
                     var request = new TradeDocumentRequest(template.CustomerId, date,
                         template.Lines.Select(l => new TradeLineRequest(l.AccountId, l.Description, l.Quantity, l.UnitPrice, l.DiscountPercent,
-                            l.TaxCodeId, l.WithholdingTaxCodeId, l.BranchId)).ToList(),
+                            l.TaxCodeId, l.WithholdingTaxCodeId, l.BranchId, l.CostCentreId, l.DepartmentId, l.ProjectId)).ToList(),
                         Reference: template.Reference, Description: template.Description);
                     var draft = await documents.CreateAsync(template.CompanyId, TradeLedger.Receivables, TradeDocumentKind.Invoice, request, ct);
                     var invoice = await documents.PostAsync(template.CompanyId, TradeLedger.Receivables, draft.Id, overrideCreditLimit: false, ct);

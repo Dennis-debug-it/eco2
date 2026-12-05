@@ -45,7 +45,13 @@ public sealed record TradeLineRequest(
     decimal? DiscountPercent = null,
     Guid? TaxCodeId = null,
     Guid? WithholdingTaxCodeId = null,
-    Guid? BranchId = null);
+    Guid? BranchId = null,
+    Guid? CostCentreId = null,
+    Guid? DepartmentId = null,
+    Guid? ProjectId = null)
+{
+    public Domain.Ledger.LineDimensions Dimensions => new(CostCentreId, DepartmentId, ProjectId);
+}
 
 /// <summary>
 /// An invoice, bill or credit note. The exchange rate defaults to the stored rate for the date. A sales

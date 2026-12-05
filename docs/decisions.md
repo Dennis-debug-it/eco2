@@ -186,3 +186,22 @@ History must be imported before the opening balances. The opening balance import
 - Attachments are typed by their content (PDF, PNG, JPEG, WebP, HEIC, XLSX, DOCX, CSV, text), never by the name or type the browser sent, and are at most 10 MB. Each is stored with its SHA-256 and checked on every download. Downloads carry `nosniff` and a sandboxing content security policy.
 - Removing an attachment hides it but keeps the file, with who removed it and why: the Tax Procedures Act requires records to be kept for five years.
 - Files are stored in PostgreSQL by default, under the same tenant isolation and backups as the books. The file store is an interface, so an object store can replace it at scale.
+
+## 19. Dimensions
+
+**Implemented.** Journal, invoice, bill and cashbook lines carry an optional branch, cost centre, department and project, and the posting engine copies them to the ledger. Three fixed dimension types were chosen rather than user-defined ones: they cover what Kenyan SMEs report on, keep reports and indexes simple, and map directly to other Ecosys products. Cost centres, departments and projects can sit under a parent (a division over cost centres, phases under a project); filtering on a parent includes its children.
+
+- An account can require dimensions (for example, every expense line needs a cost centre). The rule is enforced at posting, so it applies equally to manual journals, sub-ledgers and the posting API.
+- An inactive dimension or a closed project takes no new postings; history is kept.
+- Projects carry a customer, dates, contract value and status, for project profitability.
+- The profit and loss statement filters by branch and dimension.
+
+## 20. Budgets and forecasts
+
+**Implemented.** A budget or forecast belongs to a fiscal year and holds, for each account (and optionally a branch and dimensions), one amount per accounting period, positive in the account's normal direction.
+
+- Lines can be entered per period, as an annual amount spread evenly (the rounding goes to the last period), imported from CSV, or seeded from an earlier year's actuals with a growth percentage.
+- Preparers submit; a different person with `finance.budgets.approve` approves or returns it. Approved versions are read-only. A change is a new revision; approving it supersedes the previous version, and the database allows only one approved version of a named budget at a time, so reports never mix versions.
+- Budget versus actual compares by period and year to date. Variance is actual less budget and is labelled favourable when income is above budget or expense below it. Year-end closing journals are excluded from actuals.
+- A rolling forecast is rolled forward by creating a revision whose ended periods hold actual results; the outlook (actuals to date plus the remaining forecast) is compared with the approved budget.
+- Project profitability shows revenue, costs, margin, the share of the contract billed and costs against approved project budgets, with sub-projects rolled up.

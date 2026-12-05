@@ -11,7 +11,11 @@ public sealed record UpdateBankAccountRequest(string Name, string? BankName, str
 public sealed record TransferRequest(Guid FromBankAccountId, Guid ToBankAccountId, DateOnly Date, decimal Amount,
     decimal? ToAmount = null, decimal? FromRate = null, decimal? ToRate = null, string? Reference = null, string? Description = null);
 
-public sealed record CashbookLineRequest(Guid AccountId, string Description, decimal Amount, Guid? TaxCodeId = null, Guid? BranchId = null);
+public sealed record CashbookLineRequest(Guid AccountId, string Description, decimal Amount, Guid? TaxCodeId = null, Guid? BranchId = null,
+    Guid? CostCentreId = null, Guid? DepartmentId = null, Guid? ProjectId = null)
+{
+    public Domain.Ledger.LineDimensions Dimensions => new(CostCentreId, DepartmentId, ProjectId);
+}
 
 public sealed record CashbookEntryRequest(Guid BankAccountId, CashDirection Direction, DateOnly Date, string Description,
     IReadOnlyList<CashbookLineRequest> Lines, string? Reference = null, decimal? ExchangeRate = null);

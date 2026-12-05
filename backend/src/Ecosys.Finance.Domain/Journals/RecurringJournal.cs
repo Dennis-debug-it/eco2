@@ -18,7 +18,11 @@ public enum RecurringStatus
 }
 
 /// <summary>One line of a recurring journal template, in base currency.</summary>
-public sealed record RecurringJournalLine(Guid AccountId, decimal Debit, decimal Credit, Guid? BranchId = null, string? Description = null);
+public sealed record RecurringJournalLine(Guid AccountId, decimal Debit, decimal Credit, Guid? BranchId = null, string? Description = null,
+    Guid? CostCentreId = null, Guid? DepartmentId = null, Guid? ProjectId = null)
+{
+    public Ledger.LineDimensions Dimensions => new(CostCentreId, DepartmentId, ProjectId);
+}
 
 /// <summary>
 /// A journal that repeats on a schedule: rent, depreciation before Fixed Assets, prepayment releases, standing accruals.

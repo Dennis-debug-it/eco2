@@ -47,7 +47,13 @@ public sealed record JournalLineRequest(
     string? CurrencyCode = null,
     decimal? ExchangeRate = null,
     Guid? BranchId = null,
-    string? Description = null);
+    string? Description = null,
+    Guid? CostCentreId = null,
+    Guid? DepartmentId = null,
+    Guid? ProjectId = null)
+{
+    public Domain.Ledger.LineDimensions Dimensions => new(CostCentreId, DepartmentId, ProjectId);
+}
 
 /// <summary>AutoReverseOn: for an accrual or prepayment, the date its reversal posts (normally the first day of the next period).</summary>
 public sealed record JournalDraftRequest(

@@ -58,6 +58,9 @@ public static class DependencyInjection
         services.AddScoped<Services.Trade.RecurringInvoiceService>();
         services.AddScoped<Services.Scheduling.IScheduledJob>(sp => sp.GetRequiredService<Services.Trade.RecurringInvoiceService>());
         services.AddScoped<Exports.ReportExporter>();
+        services.AddScoped<Services.Planning.DimensionService>();
+        services.AddScoped<Services.Planning.BudgetService>();
+        services.AddScoped<PlanningReports>();
         services.AddScoped<Exports.DocumentPdfs>();
         services.AddScoped<Services.Messaging.IEmailAttachmentRenderer, Exports.InvoiceAttachmentRenderer>();
         services.AddScoped<Services.Messaging.IEmailAttachmentRenderer, Exports.StatementAttachmentRenderer>();

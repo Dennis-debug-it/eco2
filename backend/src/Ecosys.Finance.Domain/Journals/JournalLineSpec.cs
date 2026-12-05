@@ -13,7 +13,8 @@ public sealed record JournalLineSpec(
     decimal ExchangeRate,
     Guid? BranchId = null,
     string? Description = null,
-    bool BaseOnly = false);
+    bool BaseOnly = false,
+    Ledger.LineDimensions Dimensions = default);
 
 public sealed record JournalBalance(decimal BaseDebit, decimal BaseCredit)
 {

@@ -108,13 +108,14 @@ public sealed class FinancialStatements(FinanceDbContext db, CompanyContext comp
         (AccountCategory.OtherEquity, "Other equity"),
     ];
 
-    public async Task<ProfitAndLoss> ProfitAndLossAsync(Guid companyId, DateOnly from, DateOnly to, CancellationToken ct)
+    /// <summary>The filter narrows it to a branch, cost centre, department or project.</summary>
+    public async Task<ProfitAndLoss> ProfitAndLossAsync(Guid companyId, DateOnly from, DateOnly to, CancellationToken ct, LineFilter? filter = null)
     {
         var company = await companies.GetAsync(companyId, ct);
         if (from > to) throw new DomainException("validation", "The start date must not be after the end date.");
 
         // Year-end closing journals, and reversals of them, move profit to equity; they are not performance.
-        var balances = await BalancesAsync(companyId, from, to, excludeClosing: true, ct);
+        var balances = await BalancesAsync(companyId, from, to, excludeClosing: true, ct, filter);
         var accounts = await AccountsAsync(companyId, balances.Keys, ct);
 
         var sections = ProfitAndLossOrder.Select(o =>
@@ -221,8 +222,10 @@ public sealed class FinancialStatements(FinanceDbContext db, CompanyContext comp
     }
 
     /// <summary>Net base-currency balance (debit minus credit) per account over posted journals.</summary>
-    internal async Task<Dictionary<Guid, decimal>> BalancesAsync(Guid companyId, DateOnly? from, DateOnly to, bool excludeClosing, CancellationToken ct)
+    internal async Task<Dictionary<Guid, decimal>> BalancesAsync(Guid companyId, DateOnly? from, DateOnly to, bool excludeClosing, CancellationToken ct,
+        LineFilter? filter = null)
     {
+        var lines = (await (filter ?? LineFilter.None).ResolveAsync(db, companyId, ct)).Apply(db.JournalLines);
         var journals = db.JournalEntries.Where(j => j.CompanyId == companyId && j.Status == JournalStatus.Posted && j.EntryDate <= to);
         if (from is { } f) journals = journals.Where(j => j.EntryDate >= f);
         if (excludeClosing)
@@ -232,7 +235,7 @@ public sealed class FinancialStatements(FinanceDbContext db, CompanyContext comp
         }
 
         return await (
-                from line in db.JournalLines
+                from line in lines
                 join journal in journals on line.JournalEntryId equals journal.Id
                 group line by line.AccountId into g
                 select new { AccountId = g.Key, Net = g.Sum(l => l.BaseDebit - l.BaseCredit) })

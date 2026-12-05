@@ -148,7 +148,7 @@ public sealed class TradeDocumentService(
         }
 
         var taxCodes = await taxes.LoadAsync(companyId, TaxIds(document), ct);
-        await ValidateLineAccountsAsync(companyId, document.CurrencyCode, document.Lines.Select(l => (l.AccountId, l.BranchId)), ct);
+        await ValidateLineAccountsAsync(companyId, document.CurrencyCode, document.Lines.Select(l => (l.AccountId, l.BranchId, l.Dimensions)), ct);
         var original = document.OriginalDocumentId is { } originalId
             ? await db.TradeDocuments.SingleAsync(d => d.Id == originalId, ct)
             : null;
@@ -211,8 +211,8 @@ public sealed class TradeDocumentService(
         if (lines is null || lines.Count == 0)
             throw new DomainException("validation", "A document needs at least one line.");
         var specs = lines.Select(l => new TradeLineSpec(l.AccountId, l.Description, l.Quantity, l.UnitPrice, l.DiscountPercent ?? 0m,
-            l.TaxCodeId, l.WithholdingTaxCodeId, l.BranchId)).ToList();
-        await ValidateLineAccountsAsync(company.Id, document.CurrencyCode, specs.Select(s => (s.AccountId, s.BranchId)), ct);
+            l.TaxCodeId, l.WithholdingTaxCodeId, l.BranchId, l.Dimensions)).ToList();
+        await ValidateLineAccountsAsync(company.Id, document.CurrencyCode, specs.Select(s => (s.AccountId, s.BranchId, s.Dimensions)), ct);
 
         var taxIds = specs.SelectMany(s => new[] { s.TaxCodeId, s.WithholdingTaxCodeId }).OfType<Guid>();
         var taxCodes = await taxes.LoadAsync(company.Id, taxIds, ct);
@@ -221,10 +221,10 @@ public sealed class TradeDocumentService(
     }
 
     /// <summary>Line accounts take postings in the document currency and are never control accounts.</summary>
-    private async Task ValidateLineAccountsAsync(Guid companyId, string currency, IEnumerable<(Guid AccountId, Guid? BranchId)> lines, CancellationToken ct)
+    private async Task ValidateLineAccountsAsync(Guid companyId, string currency, IEnumerable<(Guid AccountId, Guid? BranchId, Domain.Ledger.LineDimensions Dimensions)> lines, CancellationToken ct)
     {
         var list = lines.ToList();
-        await resolver.ValidateAsync(companyId, list.Select(l => (l.AccountId, currency, l.BranchId)), JournalType.System, ct);
+        await resolver.ValidateAsync(companyId, list.Select(l => new LineCheck(l.AccountId, currency, l.BranchId, l.Dimensions)), JournalType.System, ct);
         var ids = list.Select(l => l.AccountId).Distinct().ToList();
         var control = await db.Accounts.AsNoTracking().Where(a => ids.Contains(a.Id) && a.IsControlAccount).Select(a => a.Code).FirstOrDefaultAsync(ct);
         if (control is not null)

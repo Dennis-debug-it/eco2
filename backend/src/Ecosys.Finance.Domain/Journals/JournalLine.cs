@@ -45,6 +45,9 @@ public sealed class JournalLine : ITenantOwned
             LineNumber = lineNumber,
             AccountId = spec.AccountId,
             BranchId = spec.BranchId,
+            CostCentreId = spec.Dimensions.CostCentreId,
+            DepartmentId = spec.Dimensions.DepartmentId,
+            ProjectId = spec.Dimensions.ProjectId,
             Description = Guard.Optional(spec.Description, "Line description", 500),
             CurrencyCode = currency,
             ExchangeRate = spec.ExchangeRate,
@@ -68,6 +71,9 @@ public sealed class JournalLine : ITenantOwned
             LineNumber = lineNumber,
             AccountId = spec.AccountId,
             BranchId = spec.BranchId,
+            CostCentreId = spec.Dimensions.CostCentreId,
+            DepartmentId = spec.Dimensions.DepartmentId,
+            ProjectId = spec.Dimensions.ProjectId,
             Description = Guard.Optional(spec.Description, "Line description", 500),
             CurrencyCode = currency,
             ExchangeRate = 0m,
@@ -84,6 +90,9 @@ public sealed class JournalLine : ITenantOwned
         LineNumber = lineNumber,
         AccountId = AccountId,
         BranchId = BranchId,
+        CostCentreId = CostCentreId,
+        DepartmentId = DepartmentId,
+        ProjectId = ProjectId,
         Description = Description,
         CurrencyCode = CurrencyCode,
         ExchangeRate = ExchangeRate,
@@ -115,6 +124,10 @@ public sealed class JournalLine : ITenantOwned
     public int LineNumber { get; private set; }
     public Guid AccountId { get; private set; }
     public Guid? BranchId { get; private set; }
+    public Guid? CostCentreId { get; private set; }
+    public Guid? DepartmentId { get; private set; }
+    public Guid? ProjectId { get; private set; }
+    public Ledger.LineDimensions Dimensions => new(CostCentreId, DepartmentId, ProjectId);
     public string? Description { get; private set; }
     public string CurrencyCode { get; private set; } = null!;
     public decimal ExchangeRate { get; private set; }

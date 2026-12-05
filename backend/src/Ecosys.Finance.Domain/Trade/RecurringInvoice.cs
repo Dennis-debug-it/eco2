@@ -12,7 +12,10 @@ public sealed record RecurringInvoiceLine(
     decimal DiscountPercent = 0m,
     Guid? TaxCodeId = null,
     Guid? WithholdingTaxCodeId = null,
-    Guid? BranchId = null);
+    Guid? BranchId = null,
+    Guid? CostCentreId = null,
+    Guid? DepartmentId = null,
+    Guid? ProjectId = null);
 
 /// <summary>
 /// A sales invoice raised on a schedule: subscriptions, maintenance contracts, rent receivable. Each occurrence becomes a

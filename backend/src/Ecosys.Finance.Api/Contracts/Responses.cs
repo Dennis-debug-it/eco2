@@ -75,10 +75,12 @@ public sealed record PeriodStatusChangeResponse(Guid Id, PeriodStatus FromStatus
 
 public sealed record JournalLineResponse(
     Guid Id, int LineNumber, Guid AccountId, Guid? BranchId, string? Description, string CurrencyCode,
-    decimal ExchangeRate, decimal Debit, decimal Credit, decimal BaseDebit, decimal BaseCredit, bool IsBaseOnly = false)
+    decimal ExchangeRate, decimal Debit, decimal Credit, decimal BaseDebit, decimal BaseCredit, bool IsBaseOnly = false,
+    Guid? CostCentreId = null, Guid? DepartmentId = null, Guid? ProjectId = null)
 {
     public static JournalLineResponse From(JournalLine l) =>
-        new(l.Id, l.LineNumber, l.AccountId, l.BranchId, l.Description, l.CurrencyCode, l.ExchangeRate, l.Debit, l.Credit, l.BaseDebit, l.BaseCredit, l.IsBaseOnly);
+        new(l.Id, l.LineNumber, l.AccountId, l.BranchId, l.Description, l.CurrencyCode, l.ExchangeRate, l.Debit, l.Credit, l.BaseDebit, l.BaseCredit, l.IsBaseOnly,
+            l.CostCentreId, l.DepartmentId, l.ProjectId);
 }
 
 public sealed record JournalResponse(

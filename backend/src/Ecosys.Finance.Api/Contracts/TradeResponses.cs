@@ -24,10 +24,12 @@ public sealed record BankDetailChangeResponse(
 
 public sealed record TradeLineResponse(
     Guid Id, int LineNumber, Guid AccountId, string Description, decimal Quantity, decimal UnitPrice, decimal DiscountPercent,
-    Guid? TaxCodeId, Guid? WithholdingTaxCodeId, Guid? BranchId, decimal NetAmount, decimal TaxAmount, decimal LineTotal)
+    Guid? TaxCodeId, Guid? WithholdingTaxCodeId, Guid? BranchId, decimal NetAmount, decimal TaxAmount, decimal LineTotal,
+    Guid? CostCentreId = null, Guid? DepartmentId = null, Guid? ProjectId = null)
 {
     public static TradeLineResponse From(TradeDocumentLine l) => new(l.Id, l.LineNumber, l.AccountId, l.Description, l.Quantity,
-        l.UnitPrice, l.DiscountPercent, l.TaxCodeId, l.WithholdingTaxCodeId, l.BranchId, l.NetAmount, l.TaxAmount, l.LineTotal);
+        l.UnitPrice, l.DiscountPercent, l.TaxCodeId, l.WithholdingTaxCodeId, l.BranchId, l.NetAmount, l.TaxAmount, l.LineTotal,
+        l.CostCentreId, l.DepartmentId, l.ProjectId);
 }
 
 public sealed record TradeDocumentResponse(

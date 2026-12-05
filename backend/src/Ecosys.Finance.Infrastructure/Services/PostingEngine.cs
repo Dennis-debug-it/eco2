@@ -208,7 +208,7 @@ public sealed class PostingEngine(
         journal.Post(number, period.Id, user.UserId, clock.GetUtcNow(), company.RoundingAccountId, currencies);
 
         // Re-check accounts inside the transaction: one may have been deactivated since the draft was saved.
-        await resolver.ValidateAsync(company.Id, journal.Lines.Select(l => (l.AccountId, l.CurrencyCode, l.BranchId)), journal.Type, ct);
+        await resolver.ValidateAsync(company.Id, journal.Lines.Select(l => new LineCheck(l.AccountId, l.CurrencyCode, l.BranchId, l.Dimensions)), journal.Type, ct);
 
         await db.SaveChangesAsync(ct);
     }
@@ -246,6 +246,9 @@ public sealed class PostingEngine(
             text.Append('\n').Append(line.AccountId).Append('|').Append(N(line.Debit)).Append('|').Append(N(line.Credit)).Append('|')
                 .Append(S(line.CurrencyCode).ToUpperInvariant()).Append('|').Append(N(line.ExchangeRate)).Append('|')
                 .Append(line.BranchId).Append('|').Append(S(line.Description));
+            // Appended only when present, so hashes of postings made before dimensions existed still match.
+            if (!line.Dimensions.IsEmpty)
+                text.Append('|').Append(line.CostCentreId).Append('|').Append(line.DepartmentId).Append('|').Append(line.ProjectId);
         }
 
         return Hash(text.ToString());

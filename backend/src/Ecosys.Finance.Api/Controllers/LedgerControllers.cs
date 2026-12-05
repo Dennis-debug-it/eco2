@@ -88,8 +88,9 @@ public sealed class ReportsController(LedgerReports reports, FinancialStatements
 {
     [HttpGet("profit-and-loss")]
     [Authorize(Permissions.LedgerView)]
-    public Task<ProfitAndLoss> ProfitAndLoss(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
-        statements.ProfitAndLossAsync(companyId, from, to, ct);
+    public Task<ProfitAndLoss> ProfitAndLoss(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct,
+        [FromQuery] Guid? branchId = null, [FromQuery] Guid? costCentreId = null, [FromQuery] Guid? departmentId = null, [FromQuery] Guid? projectId = null) =>
+        statements.ProfitAndLossAsync(companyId, from, to, ct, new LineFilter(branchId, costCentreId, departmentId, projectId));
 
     [HttpGet("balance-sheet")]
     [Authorize(Permissions.LedgerView)]

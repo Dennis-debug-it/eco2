@@ -13,7 +13,8 @@ public sealed record TradeLineSpec(
     decimal DiscountPercent = 0m,
     Guid? TaxCodeId = null,
     Guid? WithholdingTaxCodeId = null,
-    Guid? BranchId = null);
+    Guid? BranchId = null,
+    Ledger.LineDimensions Dimensions = default);
 
 /// <summary>
 /// Sales invoice or credit note (receivables), supplier bill or credit note (payables).
@@ -221,11 +222,11 @@ public sealed class TradeDocument : ITenantOwned
         EnsureHasLines();
         var controlDebit = Ledger.DebitsControl(Kind);
         var memo = Number ?? Reference;
-        JournalLineSpec Line(Guid account, decimal amount, bool debit, Guid? branch, string? description) =>
-            new(account, debit ? amount : 0m, debit ? 0m : amount, CurrencyCode, ExchangeRate, branch, description);
+        JournalLineSpec Line(Guid account, decimal amount, bool debit, Guid? branch, string? description, Ledger.LineDimensions dimensions = default) =>
+            new(account, debit ? amount : 0m, debit ? 0m : amount, CurrencyCode, ExchangeRate, branch, description, Dimensions: dimensions);
 
         var lines = new List<JournalLineSpec> { Line(controlAccountId, Total, controlDebit, null, memo) };
-        lines.AddRange(_lines.Select(l => Line(l.AccountId, l.NetAmount, !controlDebit, l.BranchId, l.Description)));
+        lines.AddRange(_lines.Select(l => Line(l.AccountId, l.NetAmount, !controlDebit, l.BranchId, l.Description, l.Dimensions)));
 
         foreach (var group in _lines.Where(l => l.TaxAmount != 0).GroupBy(l => l.TaxCodeId!.Value))
         {
@@ -383,6 +384,9 @@ public sealed class TradeDocumentLine : ITenantOwned
             TaxCodeId = spec.TaxCodeId,
             WithholdingTaxCodeId = spec.WithholdingTaxCodeId,
             BranchId = spec.BranchId,
+            CostCentreId = spec.Dimensions.CostCentreId,
+            DepartmentId = spec.Dimensions.DepartmentId,
+            ProjectId = spec.Dimensions.ProjectId,
             NetAmount = net,
             TaxAmount = tax,
         };
@@ -403,6 +407,10 @@ public sealed class TradeDocumentLine : ITenantOwned
     public Guid? WithholdingTaxCodeId { get; private set; }
 
     public Guid? BranchId { get; private set; }
+    public Guid? CostCentreId { get; private set; }
+    public Guid? DepartmentId { get; private set; }
+    public Guid? ProjectId { get; private set; }
+    public Ledger.LineDimensions Dimensions => new(CostCentreId, DepartmentId, ProjectId);
     public decimal NetAmount { get; private set; }
     public decimal TaxAmount { get; private set; }
     public decimal LineTotal => NetAmount + TaxAmount;

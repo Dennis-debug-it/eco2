@@ -13,7 +13,8 @@ public enum CashDirection
     Receipt,
 }
 
-public sealed record CashbookLineSpec(Guid AccountId, string Description, decimal Amount, Guid? TaxCodeId = null, Guid? BranchId = null);
+public sealed record CashbookLineSpec(Guid AccountId, string Description, decimal Amount, Guid? TaxCodeId = null, Guid? BranchId = null,
+    Ledger.LineDimensions Dimensions = default);
 
 /// <summary>
 /// A direct bank, cash or petty cash transaction that has no invoice or bill: bank charges, interest,
@@ -61,7 +62,7 @@ public sealed class CashbookEntry : ITenantOwned
                 tax = code.Calculate(spec.Amount, date, decimals);
             }
             entry._lines.Add(new CashbookLine(number, spec.AccountId, Guard.Required(spec.Description, $"Line {number} description", 500),
-                spec.Amount, spec.TaxCodeId, tax, spec.BranchId));
+                spec.Amount, spec.TaxCodeId, tax, spec.BranchId, spec.Dimensions));
         }
         entry.Total = entry._lines.Sum(l => l.Amount + l.TaxAmount);
         return entry;
@@ -87,11 +88,11 @@ public sealed class CashbookEntry : ITenantOwned
     public IReadOnlyList<JournalLineSpec> BuildJournal(BankAccount bank, IReadOnlyDictionary<Guid, TaxCode> taxCodes)
     {
         var receipt = Direction == CashDirection.Receipt;
-        JournalLineSpec Line(Guid account, decimal amount, bool debit, Guid? branch, string? memo) =>
-            new(account, debit ? amount : 0m, debit ? 0m : amount, CurrencyCode, ExchangeRate, branch, memo);
+        JournalLineSpec Line(Guid account, decimal amount, bool debit, Guid? branch, string? memo, Ledger.LineDimensions dimensions = default) =>
+            new(account, debit ? amount : 0m, debit ? 0m : amount, CurrencyCode, ExchangeRate, branch, memo, Dimensions: dimensions);
 
         var lines = new List<JournalLineSpec> { Line(bank.GlAccountId, Total, receipt, null, Reference ?? Description) };
-        lines.AddRange(_lines.Select(l => Line(l.AccountId, l.Amount, !receipt, l.BranchId, l.Description)));
+        lines.AddRange(_lines.Select(l => Line(l.AccountId, l.Amount, !receipt, l.BranchId, l.Description, l.Dimensions)));
         foreach (var group in _lines.Where(l => l.TaxAmount != 0).GroupBy(l => l.TaxCodeId!.Value))
         {
             var tax = taxCodes[group.Key];
@@ -129,8 +130,12 @@ public sealed class CashbookLine : ITenantOwned
 {
     private CashbookLine() { }
 
-    internal CashbookLine(int lineNumber, Guid accountId, string description, decimal amount, Guid? taxCodeId, decimal taxAmount, Guid? branchId)
+    internal CashbookLine(int lineNumber, Guid accountId, string description, decimal amount, Guid? taxCodeId, decimal taxAmount, Guid? branchId,
+        Ledger.LineDimensions dimensions)
     {
+        CostCentreId = dimensions.CostCentreId;
+        DepartmentId = dimensions.DepartmentId;
+        ProjectId = dimensions.ProjectId;
         Id = Guid.NewGuid();
         LineNumber = lineNumber;
         AccountId = accountId;
@@ -151,4 +156,8 @@ public sealed class CashbookLine : ITenantOwned
     public Guid? TaxCodeId { get; private set; }
     public decimal TaxAmount { get; private set; }
     public Guid? BranchId { get; private set; }
+    public Guid? CostCentreId { get; private set; }
+    public Guid? DepartmentId { get; private set; }
+    public Guid? ProjectId { get; private set; }
+    public Ledger.LineDimensions Dimensions => new(CostCentreId, DepartmentId, ProjectId);
 }
