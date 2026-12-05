@@ -136,3 +136,49 @@ public sealed class ExchangeRatesController(SetupService setup) : ControllerBase
     public async Task<ActionResult<ExchangeRateResponse>> Create(Guid companyId, CreateExchangeRateRequest request, CancellationToken ct) =>
         StatusCode(StatusCodes.Status201Created, ExchangeRateResponse.From(await setup.CreateExchangeRateAsync(companyId, request, ct)));
 }
+
+public sealed record DelegationResponse(
+    Guid Id, string DelegatorId, string DelegateId, IReadOnlyList<Domain.Approvals.ApprovalDocumentType> DocumentTypes, DateOnly StartsOn,
+    DateOnly EndsOn, string? Reason, string CreatedBy, DateTimeOffset CreatedAt, string? RevokedBy, DateTimeOffset? RevokedAt)
+{
+    public static DelegationResponse From(Domain.Approvals.ApprovalDelegation d) => new(d.Id, d.DelegatorId, d.DelegateId, d.DocumentTypes,
+        d.StartsOn, d.EndsOn, d.Reason, d.CreatedBy, d.CreatedAt, d.RevokedBy, d.RevokedAt);
+}
+
+public sealed record DelegatedApprovalResponse(
+    Guid Id, Guid DelegationId, Domain.Approvals.ApprovalDocumentType DocumentType, Guid? DocumentId, decimal Amount, string ApprovedBy,
+    string OnBehalfOf, DateTimeOffset ApprovedAt)
+{
+    public static DelegatedApprovalResponse From(Domain.Approvals.DelegatedApproval a) =>
+        new(a.Id, a.DelegationId, a.DocumentType, a.DocumentId, a.Amount, a.ApprovedBy, a.OnBehalfOf, a.ApprovedAt);
+}
+
+/// <summary>
+/// Holiday and absence cover. Any approver can delegate their own limits for up to 90 days; a setup manager can record a
+/// delegation for anyone. Approvals made under a delegation are listed for the delegator to review.
+/// </summary>
+[ApiController]
+[Route("api/v1/companies/{companyId:guid}/approval-delegations")]
+public sealed class ApprovalDelegationsController(ApprovalPolicy approvals) : ControllerBase
+{
+    [HttpGet]
+    [Authorize(Permissions.LedgerView)]
+    public async Task<IEnumerable<DelegationResponse>> List(Guid companyId, [FromQuery] bool activeOnly, CancellationToken ct) =>
+        (await approvals.DelegationsAsync(companyId, activeOnly, ct)).Select(DelegationResponse.From);
+
+    [HttpPost]
+    [Authorize]
+    public async Task<ActionResult<DelegationResponse>> Create(Guid companyId, DelegationRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created,
+            DelegationResponse.From(await approvals.DelegateAsync(companyId, request, Permissions.Has(User, Permissions.SetupManage), ct)));
+
+    [HttpPost("{delegationId:guid}/revoke")]
+    [Authorize]
+    public async Task<DelegationResponse> Revoke(Guid companyId, Guid delegationId, CancellationToken ct) =>
+        DelegationResponse.From(await approvals.RevokeAsync(companyId, delegationId, Permissions.Has(User, Permissions.SetupManage), ct));
+
+    [HttpGet("approvals")]
+    [Authorize(Permissions.LedgerView)]
+    public async Task<IEnumerable<DelegatedApprovalResponse>> Approvals(Guid companyId, [FromQuery] Guid? delegationId, CancellationToken ct) =>
+        (await approvals.DelegatedApprovalsAsync(companyId, delegationId, ct)).Select(DelegatedApprovalResponse.From);
+}

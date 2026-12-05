@@ -170,6 +170,72 @@ public sealed class MigrationImportTests(FinanceApiFactory factory) : IClassFixt
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Monthly_history_gives_comparatives_and_the_opening_balances_post_only_the_difference()
+    {
+        var b = await TemplateBooks.Create(factory);
+        await b.Maker.Post<FiscalYearResponse>(b.Url("/fiscal-years"),
+            new Ecosys.Finance.Infrastructure.Services.CreateFiscalYearRequest("FY2025", new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31)),
+            HttpStatusCode.Created);
+
+        var unbalanced = await Upload(b, ImportKind.MonthlyHistory, """
+            period,account_code,debit,credit
+            2025-11,1110,100,
+            2025-11,4200,,90
+            """);
+        Assert.Contains("Period 2025-11 does not balance: debits less credits is 10.00.", unbalanced.Errors);
+
+        await Commit(b, ImportKind.MonthlyHistory, """
+            period,account_code,debit,credit,foreign_amount
+            2025-11,1110,300000,,
+            2025-11,1200,116000,,
+            2025-11,4200,,200000,
+            2025-11,2200,,16000,
+            2025-11,3100,,200000,
+            2025-12,6200,50000,,
+            2025-12,1110,,50000,
+            2025-12,1120,129500,,1000
+            2025-12,4100,,129500,
+            """, "2 months of history, 2025-11 to 2025-12, 9 lines.");
+        // Comparatives: last year's profit by month is in the ledger, and control movements wait in suspense.
+        var november = await b.Maker.Get<ProfitAndLoss>(b.Url("/reports/profit-and-loss?from=2025-11-01&to=2025-11-30"));
+        Assert.Equal(200_000m, november.ProfitForPeriod);
+        Assert.Equal(116_000m, await b.Net("2900", "2025-12-31"));
+        var again = await Upload(b, ImportKind.MonthlyHistory, "period,account_code,debit,credit\n2025-12,6200,1,\n2025-12,1110,,1\n");
+        Assert.Contains("History for 2025-12 was already imported.", again.Errors);
+
+        await Commit(b, ImportKind.Customers, "code,name\nC100,Acacia Hotels\n");
+        await Commit(b, ImportKind.OpenReceivables, """
+            party_code,number,date,amount
+            C100,OLD-INV-0451,15/11/2025,116000
+            """);
+        // Go-live balances: the bank moved since the last history month, the USD account was revalued, and last
+        // year's profit (279,500) is in retained earnings.
+        await Commit(b, ImportKind.OpeningBalances, """
+            account_code,debit,credit,foreign_amount
+            1110,260000,,
+            1120,260000,,2000
+            1200,116000,,
+            2200,,16000,
+            3100,,200000,
+            3200,,279500,
+            2300,,140500,
+            """);
+
+        Assert.Equal((260_000m, 260_000m, 116_000m, -279_500m, -140_500m, 0m),
+            (await b.Net("1110", Opening), await b.Net("1120", Opening), await b.Net("1200", Opening),
+             await b.Net("3200", Opening) + await b.Net("4100", "2025-12-31") + await b.Net("4200", "2025-12-31") + await b.Net("6200", "2025-12-31"),
+             await b.Net("2300", Opening), await b.Net("2900", Opening)));
+        var bank = await b.Maker.Get<AccountLedger>(b.Url($"/accounts/{b.Account("1120")}/ledger?from=2025-01-01&to={Opening}"));
+        Assert.Equal(2_000m, bank.Lines.Sum(l => l.Debit - l.Credit));
+        // 2026 profit starts at nil: history stays in 2025.
+        Assert.Equal(0m, (await b.Maker.Get<ProfitAndLoss>(b.Url($"/reports/profit-and-loss?from={Opening}&to=2026-01-31"))).ProfitForPeriod);
+        await b.AssertReconciled("receivables", Opening);
+
+        var late = await Upload(b, ImportKind.MonthlyHistory, "period,account_code,debit,credit\n2025-10,6200,1,\n2025-10,1110,,1\n");
+        Assert.Contains("already imported on 2026-01-01", string.Join(" ", late.Errors));
+    }
+
     private static async Task<ImportBatchResponse> Upload(TemplateBooks b, ImportKind kind, string csv)
     {
         using var content = new MultipartFormDataContent();

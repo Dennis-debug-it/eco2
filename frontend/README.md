@@ -58,4 +58,15 @@ Buttons for actions the user's token does not permit are hidden; the API enforce
 
 ## Production
 
-The Docker image (`frontend/Dockerfile`, built from the repository root) serves the built app from Nginx, with the API behind `/api`. In production the access token comes from Ecosys authentication (OpenID Connect). The sign-in redirect is not built yet: the app currently signs in only through the Development token endpoint.
+The Docker image (`frontend/Dockerfile`, built from the repository root) serves the built app from Nginx, with the API behind `/api`.
+
+Users sign in through Ecosys authentication with OpenID Connect, Authorization Code flow with PKCE, as a public client (no secret in the browser). Tokens are kept in session storage and renewed with the refresh token before they expire. The same image runs in every environment: at start-up the container writes `/config.json` and the Content-Security-Policy from these variables.
+
+| Variable | Purpose |
+|---|---|
+| `OIDC_AUTHORITY` | Issuer URL of Ecosys authentication (https) |
+| `OIDC_CLIENT_ID` | The web app's client id. Register `https://<host>/auth/callback` as its redirect URI and `https://<host>/` as its post-logout redirect URI. |
+| `OIDC_SCOPE` | Optional, default `openid profile offline_access` |
+| `DEV_SIGN_IN` | `true` to show the Development sign-in (Docker Compose sets it) |
+
+Under `npm run dev` there is no `/config.json`, so the app offers the Development sign-in.

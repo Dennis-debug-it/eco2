@@ -165,7 +165,7 @@ public sealed class SettlementService(
         var currencies = await companies.CurrenciesAsync(company, ct);
         var baseAmount = Money.Round(settlement.Total * settlement.ExchangeRate, currencies.BaseDecimals);
         if (ledger == TradeLedger.Payables)
-            await approvals.EnsureCanApproveAsync(company.Id, ApprovalDocumentType.SupplierPayment, user.UserId, baseAmount, company.BaseCurrency, ct);
+            await approvals.EnsureCanApproveAsync(company.Id, ApprovalDocumentType.SupplierPayment, user.UserId, baseAmount, company.BaseCurrency, ct, settlement.Id);
 
         await BankAccountAsync(company.Id, settlement.BankAccountId, ct);
         var taxCodes = await db.TaxCodes.AsNoTracking().Where(t => t.CompanyId == company.Id).ToDictionaryAsync(t => t.Id, ct);

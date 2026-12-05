@@ -111,6 +111,7 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `GET, POST …/branches`; `PUT …/branches/{id}` | Branches |
 | `GET, POST …/exchange-rates` | Stored rates into the base currency |
 | `GET, PUT …/approval-limits`; `DELETE …/approval-limits/{id}` | Approval limits per user and document type |
+| `GET, POST …/approval-delegations`; `POST …/approval-delegations/{id}/revoke`; `GET …/approval-delegations/approvals` | Absence cover: delegate approval limits for up to 90 days; approvals made under a delegation |
 | `GET, POST …/tax-codes`; `PUT …/tax-codes/{id}`; `POST …/rates` | Tax codes with effective-dated rates |
 | `GET, POST …/accounts`; `GET, PUT …/accounts/{id}`; `GET …/ledger?from=&to=` | Chart of accounts and account postings |
 | `GET, POST …/fiscal-years`; `POST …/fiscal-years/{id}/close`, `/reopen` | Fiscal years with monthly periods; year-end close |
@@ -131,7 +132,7 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `…/mpesa`: `GET, POST /endpoints`; `DELETE /endpoints/{id}`; `GET /transactions`; `POST /transactions/{id}/assign` | M-Pesa Paybill and Till, review queue |
 | `POST /mpesa/c2b/{secret}/validation`, `/confirmation` | Daraja C2B callbacks (no token; the secret is in the URL) |
 | `…/etims`: `GET, PUT /settings`; `GET /status`; `GET /submissions`; `POST /submissions/{id}/retry` | KRA eTIMS |
-| `…/imports`: `GET /templates/{kind}`; `POST ?kind=&openingDate=`; `GET`; `GET /{id}`; `POST /{id}/commit`, `/discard` | Data migration |
+| `…/imports`: `GET /templates/{kind}`; `POST ?kind=&openingDate=`; `GET`; `GET /{id}`; `POST /{id}/commit`, `/discard` | Data migration. Kinds: `Accounts`, `Customers`, `Suppliers`, `MonthlyHistory`, `OpenReceivables`, `OpenPayables`, `OpeningBalances`, in that order. |
 | `GET …/reports/trial-balance?asOf=&from=`, `…/profit-and-loss?from=&to=`, `…/balance-sheet?asOf=` | Financial statements |
 | `GET …/reports/cash-flow?from=&to=` | Statement of cash flows (indirect method) |
 | `…/recurring-journals`: `GET, POST`; `GET, PUT, DELETE /{id}`; `GET /{id}/journals`; `POST /{id}/approve`, `/pause`, `/resume`, `/end`; `POST /run-due` | Recurring journals; manual journals also take `autoReverseOn` for accruals |

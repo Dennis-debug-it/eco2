@@ -39,6 +39,9 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+    environment:
+      # Local development: the Development API's token endpoint. In production set OIDC_AUTHORITY and OIDC_CLIENT_ID.
+      DEV_SIGN_IN: "true"
     volumes:
       - ./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     ports:

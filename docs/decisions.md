@@ -159,9 +159,21 @@ These rates are starting values that **must be confirmed by a tax adviser**. Eac
 
 ## 15. Web app sign-in
 
-**Decided.** The web app signs in with OpenID Connect Authorization Code flow with PKCE against Ecosys authentication, as a public client with no secret. The access token is short-lived and kept in session storage; silent renewal uses refresh tokens with rotation. The API already validates tokens from `Auth:Authority`.
+**Implemented.** The web app signs in with OpenID Connect Authorization Code flow with PKCE against Ecosys authentication, as a public client with no secret. The access token is short-lived and kept in session storage; silent renewal uses refresh tokens with rotation. The API already validates tokens from `Auth:Authority`.
 
-Until Ecosys authentication is available, the app signs in through the Development token endpoint, which does not exist outside Development.
+The app uses oidc-client-ts (Apache-2.0) rather than its own protocol code: it handles PKCE, state and nonce checks and token renewal. Settings come from `/config.json`, written by the container at start-up, so one image serves every environment; the Content-Security-Policy allows the provider's origin for the token calls. The return path after sign-in is limited to the app's own paths, so the redirect cannot be used to send users elsewhere.
+
+The Development token endpoint remains for local use; it does not exist outside Development.
+
+## 17. Delegated approvals
+
+**Implemented.** An approver can delegate their approval limits to a colleague for up to 90 days, for all or some document types; a setup manager can record a delegation for anyone. While it runs, the delegate may approve up to the delegator's limit, but still needs the approve permission from Ecosys authentication and still cannot approve their own documents. Delegations do not chain. Every approval made under a delegation is recorded with both names, the document and the amount, so the delegator can review it on return. Either party, or a setup manager, can revoke a delegation at once.
+
+## 18. Monthly history import
+
+**Implemented.** Companies moving mid-life can bring in monthly net movements per account for months before go-live, so reports have comparatives and trends. Each month posts as one balanced migration journal on its last day, once only; the fiscal years must exist. Movements on control accounts go to the migration clearing (suspense) account, because the history has no invoice detail; the control accounts get their balances from the open items at go-live.
+
+History must be imported before the opening balances. The opening balance import then posts only the difference between the ledger and the go-live trial balance for each account; income and expenses from earlier fiscal years count as retained earnings. For a foreign-currency account the difference is posted at the trial balance's rate, with any remaining base-currency difference as an exchange adjustment. The clearing account then ends at nil.
 
 ## 16. Document output and attachments
 

@@ -69,6 +69,9 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<Domain.Trade.ReminderSettings> ReminderSettings => Set<Domain.Trade.ReminderSettings>();
     public DbSet<Domain.Trade.ReminderLog> ReminderLogs => Set<Domain.Trade.ReminderLog>();
 
+    public DbSet<Domain.Approvals.ApprovalDelegation> ApprovalDelegations => Set<Domain.Approvals.ApprovalDelegation>();
+    public DbSet<Domain.Approvals.DelegatedApproval> DelegatedApprovals => Set<Domain.Approvals.DelegatedApproval>();
+
     // Attachments
     public DbSet<Domain.Documents.Attachment> Attachments => Set<Domain.Documents.Attachment>();
     public DbSet<Domain.Documents.StoredFile> StoredFiles => Set<Domain.Documents.StoredFile>();

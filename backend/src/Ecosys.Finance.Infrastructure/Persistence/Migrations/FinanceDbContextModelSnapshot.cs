@@ -23,6 +23,84 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ecosys.Finance.Domain.Approvals.ApprovalDelegation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DelegateId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("delegate_id");
+
+                    b.Property<string>("DelegatorId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("delegator_id");
+
+                    b.Property<string>("DocumentTypes")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("document_types");
+
+                    b.Property<DateOnly>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("RevokedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("revoked_by");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_approval_delegations");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_approval_delegations_company_id");
+
+                    b.HasIndex("TenantId", "CompanyId", "DelegateId", "EndsOn")
+                        .HasDatabaseName("ix_approval_delegations_tenant_id_company_id_delegate_id_ends_");
+
+                    b.ToTable("approval_delegations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_approval_delegations_dates", "ends_on >= starts_on AND lower(delegator_id) <> lower(delegate_id)");
+                        });
+                });
+
             modelBuilder.Entity("Ecosys.Finance.Domain.Approvals.ApprovalLimit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -65,6 +143,66 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_approval_limits_tenant_id_company_id_document_type_user_id");
 
                     b.ToTable("approval_limits", (string)null);
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Approvals.DelegatedApproval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<string>("ApprovedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid>("DelegationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("delegation_id");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("document_type");
+
+                    b.Property<string>("OnBehalfOf")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("on_behalf_of");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_delegated_approvals");
+
+                    b.HasIndex("DelegationId")
+                        .HasDatabaseName("ix_delegated_approvals_delegation_id");
+
+                    b.HasIndex("TenantId", "CompanyId", "DelegationId")
+                        .HasDatabaseName("ix_delegated_approvals_tenant_id_company_id_delegation_id");
+
+                    b.ToTable("delegated_approvals", (string)null);
                 });
 
             modelBuilder.Entity("Ecosys.Finance.Domain.Audit.AuditEntry", b =>
@@ -3743,6 +3881,16 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                     b.ToTable("job_tenants", (string)null);
                 });
 
+            modelBuilder.Entity("Ecosys.Finance.Domain.Approvals.ApprovalDelegation", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_approval_delegations_companies_company_id");
+                });
+
             modelBuilder.Entity("Ecosys.Finance.Domain.Approvals.ApprovalLimit", b =>
                 {
                     b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
@@ -3751,6 +3899,16 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_approval_limits_companies_company_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Approvals.DelegatedApproval", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Approvals.ApprovalDelegation", null)
+                        .WithMany()
+                        .HasForeignKey("DelegationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delegated_approvals_approval_delegations_delegation_id");
                 });
 
             modelBuilder.Entity("Ecosys.Finance.Domain.Banking.BankAccount", b =>

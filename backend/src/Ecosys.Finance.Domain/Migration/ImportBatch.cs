@@ -11,6 +11,9 @@ public enum ImportKind
     OpenReceivables,
     OpenPayables,
     OpeningBalances,
+
+    /// <summary>Monthly net movements per account for months before go-live, for comparatives and trends.</summary>
+    MonthlyHistory,
 }
 
 public enum ImportStatus

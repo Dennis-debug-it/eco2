@@ -56,7 +56,7 @@ public sealed class PostingEngine(
         if (journal.Status == JournalStatus.Posted)
             throw new ConflictException("already_posted", $"Journal {journal.Number} is already posted.");
         await approvals.EnsureCanApproveAsync(companyId, ApprovalDocumentType.ManualJournal, user.UserId,
-            journal.Balance.BaseDebit, company.BaseCurrency, ct);
+            journal.Balance.BaseDebit, company.BaseCurrency, ct, journal.Id);
 
         await ExecuteInTransactionAsync(async () =>
         {

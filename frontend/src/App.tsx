@@ -13,6 +13,7 @@ import { Parties, PartyDetail } from "./pages/Parties";
 import { AgeingPage, BalanceSheetPage, ProfitAndLossPage, TrialBalancePage } from "./pages/Reports";
 import { SettlementDetail, SettlementForm, Settlements } from "./pages/Settlements";
 import { Etims, Imports, Periods } from "./pages/Setup";
+import { AuthCallback } from "./pages/AuthCallback";
 import { SignIn } from "./pages/SignIn";
 import { documentTypes } from "./pages/trade";
 
@@ -38,6 +39,7 @@ const documentRoutes: RouteObject[] = Object.values(documentTypes).flatMap((type
 ]);
 
 export const routes: RouteObject[] = [
+  { path: "/auth/callback", element: <AuthCallback /> },
   {
     element: <RequireSession />,
     children: [

@@ -138,7 +138,7 @@ public sealed class TradeDocumentService(
         var baseAmount = Money.Round(document.Total * document.ExchangeRate, currencies.BaseDecimals);
 
         if (ledger == TradeLedger.Payables)
-            await approvals.EnsureCanApproveAsync(companyId, ApprovalDocumentType.SupplierBill, user.UserId, baseAmount, company.BaseCurrency, ct);
+            await approvals.EnsureCanApproveAsync(companyId, ApprovalDocumentType.SupplierBill, user.UserId, baseAmount, company.BaseCurrency, ct, document.Id);
         if (ledger == TradeLedger.Receivables && document.Kind == TradeDocumentKind.Invoice && party.CreditLimit is { } limit && !overrideCreditLimit)
         {
             var exposure = await TradeBalances.PartyBaseBalanceAsync(db, companyId, ledger, party.Id, ct);

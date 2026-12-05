@@ -98,7 +98,7 @@ public sealed class RecurringJournalService(
         var company = await companies.GetAsync(companyId, ct);
         var template = await GetAsync(companyId, id, ct);
         await ValidateLinesAsync(companyId, template.Lines, ct);
-        await approvals.EnsureCanApproveAsync(companyId, ApprovalDocumentType.ManualJournal, user.UserId, template.Total, company.BaseCurrency, ct);
+        await approvals.EnsureCanApproveAsync(companyId, ApprovalDocumentType.ManualJournal, user.UserId, template.Total, company.BaseCurrency, ct, template.Id);
         template.Activate(user.UserId, clock.GetUtcNow());
         await SaveAsync(ct);
         return template;

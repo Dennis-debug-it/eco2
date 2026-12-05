@@ -19,7 +19,9 @@ namespace Ecosys.Finance.Infrastructure.Services.Migration;
 /// applied through the same services and posting engine as live work, inside a transaction that is then rolled
 /// back. A file commits only when the whole of it is valid, and then in one transaction.
 /// <para>
-/// Order: accounts, customers and suppliers, open receivables and payables, then the opening trial balance.
+/// Order: accounts, customers and suppliers, optionally monthly history, open receivables and payables, then the
+/// opening trial balance. When history was imported, the opening trial balance posts only the difference between
+/// the ledger and the file, so the books reach exactly the go-live balances.
 /// Open items post to their control accounts against a migration clearing account (the company's suspense
 /// account); the trial balance's control account lines go to the same clearing account, which then nets to zero.
 /// The trial balance is refused unless each control account equals its migrated open items.
@@ -47,6 +49,7 @@ public sealed class ImportService(
             [ImportKind.OpenReceivables] = (["party_code", "number", "date", "amount"], ["due_date", "exchange_rate", "reference", "description"]),
             [ImportKind.OpenPayables] = (["party_code", "number", "date", "amount"], ["due_date", "exchange_rate", "reference", "description"]),
             [ImportKind.OpeningBalances] = (["account_code", "debit", "credit"], ["foreign_amount", "branch_code", "description"]),
+            [ImportKind.MonthlyHistory] = (["period", "account_code", "debit", "credit"], ["foreign_amount", "branch_code", "description"]),
         };
 
     private static string[] PartyOptional =>
@@ -191,6 +194,12 @@ public sealed class ImportService(
         var company = await companies.GetAsync(batch.CompanyId, ct);
         var errors = new List<string>();
         var summary = new List<string>();
+
+        if (batch.Kind == ImportKind.MonthlyHistory)
+        {
+            await HistoryAsync(company, batch, rows, errors, summary, ct);
+            return new ApplyResult(rows.Count, errors, summary);
+        }
 
         if (batch.Kind == ImportKind.OpeningBalances)
         {
@@ -349,6 +358,8 @@ public sealed class ImportService(
 
     // ---- Opening trial balance ----
 
+    private sealed record LedgerBalance(decimal Base, decimal Foreign);
+
     private sealed record BalanceLine(int Row, Account Account, decimal Debit, decimal Credit, decimal? Foreign, Guid? BranchId, string? Description)
     {
         public decimal Net => Debit - Credit;
@@ -377,27 +388,8 @@ public sealed class ImportService(
         {
             try
             {
-                var code = row.Required("account_code");
-                var account = accountsByCode.GetValueOrDefault(code) ?? throw new DomainException("validation", $"Account {code} does not exist.");
-                if (!account.IsPostable || !account.IsActive)
-                    throw new DomainException("validation", $"Account {code} is a heading or inactive; balances go on postable accounts.");
-                var debit = row.Decimal("debit") ?? 0m;
-                var credit = row.Decimal("credit") ?? 0m;
-                if (debit < 0 || credit < 0 || (debit != 0 && credit != 0))
-                    throw new DomainException("validation", "Give either a debit or a credit, not both, and no negative amounts.");
-                if (!Money.HasAtMostDecimals(debit + credit, currencies.BaseDecimals))
-                    throw new DomainException("validation", $"{company.BaseCurrency} amounts have at most {currencies.BaseDecimals} decimal places.");
-                var foreign = row.Decimal("foreign_amount");
-                var foreignAccount = account.CurrencyCode is { } c && c != company.BaseCurrency;
-                if (foreignAccount && (debit + credit) != 0 && foreign is not > 0)
-                    throw new DomainException("validation", $"Account {code} is in {account.CurrencyCode}: give its balance in foreign_amount too.");
-                if (!foreignAccount && foreign is not null)
-                    throw new DomainException("validation", $"Account {code} is in {company.BaseCurrency}; leave foreign_amount empty.");
-                Guid? branch = row["branch_code"] is { } branchCode
-                    ? branches.GetValueOrDefault(branchCode) is var id && id != Guid.Empty ? id
-                        : throw new DomainException("validation", $"Branch {branchCode} does not exist.")
-                    : null;
-                if (debit + credit != 0) lines.Add(new BalanceLine(row.Number, account, debit, credit, foreign, branch, row["description"]));
+                var line = ReadLine(company, row, accountsByCode, branches, currencies.BaseDecimals);
+                if (line.Debit + line.Credit != 0) lines.Add(line);
             }
             catch (DomainException ex)
             {
@@ -450,19 +442,25 @@ public sealed class ImportService(
             return;
         }
 
-        var specs = lines.Select(l =>
+        var hasHistory = await db.JournalEntries.AnyAsync(j => j.CompanyId == company.Id && j.IdempotencyKey!.StartsWith(HistoryKeyPrefix + company.Id), ct);
+        List<JournalLineSpec> specs;
+        if (hasHistory)
         {
-            if (l.Account.IsControlAccount)
-                return new JournalLineSpec(clearing!.Value, l.Debit, l.Credit, company.BaseCurrency, 1m, l.BranchId,
-                    $"Opening balance of {l.Account.Code}, carried by its open items");
-            if (l.Foreign is { } foreign)
+            if (await DifferenceSpecsAsync(company, openingDate, lines, accountsByCode, errors, ct) is not { } difference) return;
+            specs = difference;
+            if (specs.Count == 0)
             {
-                var rate = Math.Round((l.Debit + l.Credit) / foreign, 8, MidpointRounding.AwayFromZero);
-                return new JournalLineSpec(l.Account.Id, l.Debit == 0 ? 0 : foreign, l.Credit == 0 ? 0 : foreign, l.Account.CurrencyCode!, rate,
-                    l.BranchId, l.Description);
+                summary.Add("The ledger already holds these balances after the history; nothing more to post.");
+                return;
             }
-            return new JournalLineSpec(l.Account.Id, l.Debit, l.Credit, company.BaseCurrency, 1m, l.BranchId, l.Description);
-        }).ToList();
+        }
+        else
+        {
+            specs = lines.Select(l => l.Account.IsControlAccount
+                ? new JournalLineSpec(clearing!.Value, l.Debit, l.Credit, company.BaseCurrency, 1m, l.BranchId,
+                    $"Opening balance of {l.Account.Code}, carried by its open items")
+                : Spec(company, l)).ToList();
+        }
 
         try
         {
@@ -477,6 +475,249 @@ public sealed class ImportService(
         {
             errors.Add(ex.Message);
         }
+    }
+
+    private const string HistoryKeyPrefix = "migration:history:";
+
+    private static string HistoryKey(Guid companyId, DateOnly month) => $"{HistoryKeyPrefix}{companyId}:{month:yyyy-MM}";
+
+    /// <summary>Reads one balance or movement row. Throws a DomainException with the problem.</summary>
+    private static BalanceLine ReadLine(Company company, Row row, IReadOnlyDictionary<string, Account> accountsByCode,
+        IReadOnlyDictionary<string, Guid> branches, int baseDecimals)
+    {
+        var code = row.Required("account_code");
+        var account = accountsByCode.GetValueOrDefault(code) ?? throw new DomainException("validation", $"Account {code} does not exist.");
+        if (!account.IsPostable || !account.IsActive)
+            throw new DomainException("validation", $"Account {code} is a heading or inactive; balances go on postable accounts.");
+        var debit = row.Decimal("debit") ?? 0m;
+        var credit = row.Decimal("credit") ?? 0m;
+        if (debit < 0 || credit < 0 || (debit != 0 && credit != 0))
+            throw new DomainException("validation", "Give either a debit or a credit, not both, and no negative amounts.");
+        if (!Money.HasAtMostDecimals(debit + credit, baseDecimals))
+            throw new DomainException("validation", $"{company.BaseCurrency} amounts have at most {baseDecimals} decimal places.");
+        var foreign = row.Decimal("foreign_amount");
+        var foreignAccount = account.CurrencyCode is { } c && c != company.BaseCurrency;
+        if (foreignAccount && (debit + credit) != 0 && foreign is not > 0)
+            throw new DomainException("validation", $"Account {code} is in {account.CurrencyCode}: give its amount in foreign_amount too.");
+        if (!foreignAccount && foreign is not null)
+            throw new DomainException("validation", $"Account {code} is in {company.BaseCurrency}; leave foreign_amount empty.");
+        Guid? branch = row["branch_code"] is { } branchCode
+            ? branches.GetValueOrDefault(branchCode) is var id && id != Guid.Empty ? id
+                : throw new DomainException("validation", $"Branch {branchCode} does not exist.")
+            : null;
+        return new BalanceLine(row.Number, account, debit, credit, foreign, branch, row["description"]);
+    }
+
+    private static JournalLineSpec Spec(Company company, BalanceLine l)
+    {
+        if (l.Foreign is { } foreign)
+        {
+            var rate = Math.Round((l.Debit + l.Credit) / foreign, 8, MidpointRounding.AwayFromZero);
+            return new JournalLineSpec(l.Account.Id, l.Debit == 0 ? 0 : foreign, l.Credit == 0 ? 0 : foreign, l.Account.CurrencyCode!, rate,
+                l.BranchId, l.Description);
+        }
+        return new JournalLineSpec(l.Account.Id, l.Debit, l.Credit, company.BaseCurrency, 1m, l.BranchId, l.Description);
+    }
+
+    /// <summary>
+    /// Monthly history: one journal per month, dated its last day, from the net movement on each account. Control account
+    /// movements go to the migration clearing account, as the history carries no invoice detail; the control accounts get
+    /// their balances from the open items at go-live. History must come before the opening balances.
+    /// </summary>
+    private async Task HistoryAsync(Company company, ImportBatch batch, List<Row> rows, List<string> errors, List<string> summary,
+        CancellationToken ct)
+    {
+        var opening = await db.JournalEntries.AsNoTracking()
+            .Where(j => j.CompanyId == company.Id && j.IdempotencyKey == $"migration:opening:{company.Id}")
+            .Select(j => (DateOnly?)j.EntryDate).SingleOrDefaultAsync(ct);
+        if (opening is not null)
+        {
+            errors.Add($"Opening balances were already imported on {opening:yyyy-MM-dd}. Import history before them, or post corrections as journals.");
+            return;
+        }
+
+        var accountsByCode = await db.Accounts.AsNoTracking().Where(a => a.CompanyId == company.Id).ToDictionaryAsync(a => a.Code, ct);
+        var branches = await db.Branches.AsNoTracking().Where(b => b.CompanyId == company.Id).ToDictionaryAsync(b => b.Code, b => b.Id, ct);
+        var currencies = await companies.CurrenciesAsync(company, ct);
+        var today = BusinessDate.Today(clock);
+        var months = new SortedDictionary<DateOnly, List<BalanceLine>>();
+        foreach (var row in rows)
+        {
+            try
+            {
+                var period = row.Required("period");
+                if (!DateOnly.TryParseExact(period + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var first))
+                    throw new DomainException("validation", $"period: '{period}' is not a month like 2025-03.");
+                var monthEnd = first.AddMonths(1).AddDays(-1);
+                if (monthEnd >= today) throw new DomainException("validation", $"Period {period} has not ended; history is for past months.");
+                var line = ReadLine(company, row, accountsByCode, branches, currencies.BaseDecimals);
+                if (line.Debit + line.Credit == 0) continue;
+                if (!months.TryGetValue(monthEnd, out var list)) months[monthEnd] = list = [];
+                list.Add(line);
+            }
+            catch (DomainException ex)
+            {
+                errors.Add($"Row {row.Number}: {ex.Message}");
+                if (errors.Count >= ImportBatch.MaxErrors) return;
+            }
+        }
+        if (errors.Count > 0) return;
+        if (months.Count == 0)
+        {
+            errors.Add("The file has no movements.");
+            return;
+        }
+
+        var keys = months.Keys.Select(m => HistoryKey(company.Id, m)).ToList();
+        var done = await db.JournalEntries.AsNoTracking().Where(j => j.CompanyId == company.Id && keys.Contains(j.IdempotencyKey!))
+            .Select(j => j.EntryDate).ToListAsync(ct);
+        foreach (var month in done) errors.Add($"History for {month:yyyy-MM} was already imported.");
+        foreach (var (month, lines) in months)
+        {
+            var net = lines.Sum(l => l.Net);
+            if (net != 0) errors.Add($"Period {month:yyyy-MM} does not balance: debits less credits is {net:N2}.");
+        }
+        if (errors.Count > 0) return;
+
+        var clearing = company.SuspenseAccountId;
+        if (months.Values.Any(ls => ls.Any(l => l.Account.IsControlAccount)) && clearing is null)
+        {
+            errors.Add("Set the company's suspense account: control account movements in the history clear through it.");
+            return;
+        }
+
+        foreach (var (month, lines) in months)
+        {
+            var specs = lines.Select(l => l.Account.IsControlAccount
+                    ? new JournalLineSpec(clearing!.Value, l.Debit, l.Credit, company.BaseCurrency, 1m, l.BranchId, $"{l.Account.Code} movement (history)")
+                    : Spec(company, l))
+                .ToList();
+            try
+            {
+                await posting.PostDocumentAsync(company, new DocumentPosting(SourceSystem, $"History {month:yyyy-MM}", HistoryKey(company.Id, month),
+                    month, $"Monthly history for {month:MMMM yyyy} from the previous system",
+                    batch.FileName.Length > 100 ? batch.FileName[..100] : batch.FileName, specs), ct);
+            }
+            catch (DomainException ex)
+            {
+                errors.Add($"Period {month:yyyy-MM}: {ex.Message}");
+                if (errors.Count >= ImportBatch.MaxErrors) return;
+            }
+        }
+        if (errors.Count > 0) return;
+        summary.Add($"{Count(months.Count, "month")} of history, {months.Keys.First():yyyy-MM} to {months.Keys.Last():yyyy-MM}, " +
+                    $"{Count(months.Values.Sum(l => l.Count), "line")}.");
+        if (months.Values.Any(ls => ls.Any(l => l.Account.IsControlAccount)))
+            summary.Add("Control account movements went to the suspense account; the opening balances import clears it.");
+    }
+
+    /// <summary>
+    /// With history in the ledger, the opening balances post the difference between the ledger and the file for each
+    /// account, and the residual to the clearing account, which then nets to zero.
+    /// </summary>
+    private async Task<List<JournalLineSpec>?> DifferenceSpecsAsync(Company company, DateOnly openingDate, List<BalanceLine> lines,
+        Dictionary<string, Account> accountsByCode, List<string> errors, CancellationToken ct)
+    {
+        var clearing = company.SuspenseAccountId;
+        if (clearing is null)
+        {
+            errors.Add("Set the company's suspense account: migration balances clear through it.");
+            return null;
+        }
+        if (lines.Any(l => l.Account.Id == clearing))
+        {
+            errors.Add("The suspense account is the migration clearing account; leave it out of the opening balances.");
+            return null;
+        }
+        var lastHistory = await db.JournalEntries.AsNoTracking()
+            .Where(j => j.CompanyId == company.Id && j.IdempotencyKey!.StartsWith(HistoryKeyPrefix + company.Id))
+            .MaxAsync(j => j.EntryDate, ct);
+        if (lastHistory >= openingDate)
+        {
+            errors.Add($"History runs to {lastHistory:yyyy-MM-dd}; the opening date must be after it.");
+            return null;
+        }
+
+        // Income and expenses from earlier fiscal years are part of retained earnings at go-live, whether or not those
+        // years have been closed in this ledger; only the current year's are compared account by account.
+        var yearStart = await db.FiscalYears.AsNoTracking()
+            .Where(y => y.CompanyId == company.Id && y.StartDate <= openingDate && y.EndDate >= openingDate)
+            .Select(y => (DateOnly?)y.StartDate).SingleOrDefaultAsync(ct) ?? openingDate;
+        var rows = await (
+                from line in db.JournalLines
+                join journal in db.JournalEntries on line.JournalEntryId equals journal.Id
+                join account in db.Accounts on line.AccountId equals account.Id
+                where journal.CompanyId == company.Id && journal.Status == JournalStatus.Posted && journal.EntryDate <= openingDate
+                let prior = (account.Type == AccountType.Revenue || account.Type == AccountType.Expense) && journal.EntryDate < yearStart
+                group line by new { line.AccountId, Prior = prior } into g
+                select new
+                {
+                    g.Key.AccountId,
+                    g.Key.Prior,
+                    Base = g.Sum(l => l.BaseDebit - l.BaseCredit),
+                    Foreign = g.Sum(l => l.IsBaseOnly ? 0m : l.Debit - l.Credit),
+                })
+            .ToListAsync(ct);
+        var ledger = rows.Where(r => !r.Prior).ToDictionary(r => r.AccountId, r => new LedgerBalance(r.Base, r.Foreign));
+        var priorProfit = rows.Where(r => r.Prior).Sum(r => r.Base);
+        if (priorProfit != 0)
+        {
+            if (company.RetainedEarningsAccountId is not { } retained)
+            {
+                errors.Add("Set the company's retained earnings account: earlier years' history is carried there.");
+                return null;
+            }
+            var current = ledger.GetValueOrDefault(retained) ?? new LedgerBalance(0m, 0m);
+            ledger[retained] = new LedgerBalance(current.Base + priorProfit, current.Foreign + priorProfit);
+        }
+        var byId = accountsByCode.Values.ToDictionary(a => a.Id);
+        var file = lines.Where(l => !l.Account.IsControlAccount).GroupBy(l => l.Account.Id)
+            .ToDictionary(g => g.Key, g => (Base: g.Sum(l => l.Net), Foreign: g.Sum(l => l.Foreign is { } f ? (l.Debit > 0 ? f : -f) : 0m)));
+
+        var specs = new List<JournalLineSpec>();
+        var journalBase = 0m;
+        var baseDecimals = (await companies.CurrenciesAsync(company, ct)).BaseDecimals;
+        var ids = file.Keys.Union(ledger.Keys).Where(id => id != clearing && !byId[id].IsControlAccount);
+        foreach (var id in ids)
+        {
+            var account = byId[id];
+            var target = file.GetValueOrDefault(id);
+            var current = ledger.GetValueOrDefault(id);
+            var deltaBase = target.Base - (current?.Base ?? 0m);
+            var foreignAccount = account.CurrencyCode is { } c && c != company.BaseCurrency;
+            const string description = "Opening balance, after history";
+            if (!foreignAccount)
+            {
+                if (deltaBase != 0)
+                    specs.Add(new JournalLineSpec(id, Math.Max(deltaBase, 0m), Math.Max(-deltaBase, 0m), company.BaseCurrency, 1m, null, description));
+                journalBase += deltaBase;
+                continue;
+            }
+
+            var deltaForeign = target.Foreign - (current?.Foreign ?? 0m);
+            var posted = 0m;
+            if (deltaForeign != 0)
+            {
+                // At the file's closing rate, or the ledger's average rate when the file closes the account at nil.
+                var rate = target.Foreign != 0 ? target.Base / target.Foreign
+                    : current is { Foreign: not 0 } ? current.Base / current.Foreign : 1m;
+                rate = Math.Round(Math.Abs(rate), 8, MidpointRounding.AwayFromZero);
+                specs.Add(new JournalLineSpec(id, Math.Max(deltaForeign, 0m), Math.Max(-deltaForeign, 0m), account.CurrencyCode!, rate, null, description));
+                posted = Money.Round(deltaForeign * rate, baseDecimals);
+            }
+            var remainder = deltaBase - posted;
+            if (remainder != 0)
+                specs.Add(new JournalLineSpec(id, Math.Max(remainder, 0m), Math.Max(-remainder, 0m), account.CurrencyCode!, 0m, null,
+                    "Opening balance, exchange difference after history", BaseOnly: true));
+            journalBase += deltaBase;
+        }
+
+        // The clearing account takes the rest. With the control accounts already equal to their open items, every account
+        // then holds its go-live balance and the clearing account ends at nil.
+        if (journalBase != 0)
+            specs.Add(new JournalLineSpec(clearing.Value, Math.Max(-journalBase, 0m), Math.Max(journalBase, 0m), company.BaseCurrency, 1m, null,
+                "Migration clearing"));
+        return specs;
     }
 
     private static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
