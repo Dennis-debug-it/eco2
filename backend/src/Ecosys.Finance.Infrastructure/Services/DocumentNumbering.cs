@@ -20,6 +20,8 @@ public sealed class DocumentNumbering(FinanceDbContext db)
     public const string SupplierPayment = "PAY";
     public const string BankTransfer = "TRF";
     public const string CashbookEntry = "CBK";
+    public const string FixedAsset = "FA";
+    public const string ExpenseClaim = "EXP";
 
     public async Task<string> NextAsync(Guid tenantId, Guid companyId, DateOnly date, string series, CancellationToken ct)
     {

@@ -23,7 +23,7 @@ public sealed class MigrationImportTests(FinanceApiFactory factory) : IClassFixt
         await Commit(b, ImportKind.Accounts, """
             code,name,type,parent_code,category
             1150,Bank - Equity savings,Asset,1100,CashAndBank
-            6610,Staff training,Expense,6000,OperatingExpense
+            6630,Staff training,Expense,6000,OperatingExpense
             """, "2 accounts.");
         await Commit(b, ImportKind.Customers, """
             code,name,currency,payment_terms_days,tax_pin,credit_limit,withholding_vat_code

@@ -205,3 +205,32 @@ History must be imported before the opening balances. The opening balance import
 - Budget versus actual compares by period and year to date. Variance is actual less budget and is labelled favourable when income is above budget or expense below it. Year-end closing journals are excluded from actuals.
 - A rolling forecast is rolled forward by creating a revision whose ended periods hold actual results; the outlook (actuals to date plus the remaining forecast) is compared with the approved budget.
 - Project profitability shows revenue, costs, margin, the share of the contract billed and costs against approved project budgets, with sub-projects rolled up.
+
+## 21. Fixed assets
+
+**Implemented.** A fixed asset register under IAS 16, with Kenyan capital allowances.
+
+- **Categories** hold the ledger accounts (cost, accumulated depreciation and impairment, depreciation expense, disposal gain or loss, impairment loss, revaluation surplus) and the default method, life and residual percentage. They also hold the wear and tear rate and method. New Kenyan charts add revaluation surplus (3300), disposal gains and losses (4910) and impairment (6610). The capital allowance rates are entered per category, because the Second Schedule changes with Finance Acts; check them against the current schedule.
+- **Assets** are registered in draft and then capitalised, which assigns the number. Capitalising posts Dr cost and Cr the offset account given. Without one, it posts nothing, because the cost is already in the ledger: bought on a supplier bill to the cost account, or brought in by the opening balances import. An asset migrated from another system carries its accumulated depreciation, months used and tax written down value.
+- **Depreciation** is monthly, straight line or reducing balance. The month an asset comes into use is a full month; the month it is disposed of has no charge. A run to a month end posts one journal and catches up any month an asset missed. Each line carries the asset's branch and dimensions. Running the same month twice is refused.
+- **Revaluation** eliminates accumulated depreciation against cost (IAS 16.35(b)). An increase goes to the revaluation surplus, except where it reverses an earlier decrease taken to profit. A decrease uses up the surplus first, then goes to profit or loss. An optional new remaining life applies from then on.
+- **Impairment** to recoverable amount (IAS 36) reduces any revaluation surplus first; the rest is a loss.
+- **Transfers** between branches, cost centres or custodians move the cost and accumulated depreciation balances in the ledger.
+- **Disposal** catches up depreciation, removes cost and accumulated depreciation, and books the gain or loss. It also moves any revaluation surplus to retained earnings (IAS 16.41).
+- Revaluation, impairment, transfer and disposal each post one journal, which includes any depreciation not yet charged.
+- **Events** record every change to cost, depreciation, impairment and surplus. The register at any date, the IAS 16.73 movement schedule and the reconciliation to the ledger are all built from them.
+- **Capital allowances** follow the Second Schedule:
+  - A full year's wear and tear in the year the asset is first used.
+  - None in the year of disposal, when proceeds (capped at cost) less written down value give a balancing charge or deduction.
+  - The schedule shows the temporary difference from the carrying amount, and deferred tax at 30% by default (IAS 12).
+
+## 22. Expense claims
+
+**Implemented.** Staff claim business expenses they paid themselves.
+
+- **Lines:** each receipt line carries an account, amount (including VAT), dimensions and the merchant.
+- **VAT:** claiming input VAT needs the supplier's KRA PIN and the eTIMS invoice number, as KRA only allows input VAT on eTIMS invoices. Input VAT on claims appears in the VAT return and the purchases schedule, by receipt, in the month the claim is posted.
+- **Receipts:** above a threshold set by finance, a receipt must be attached before submitting.
+- **Approval** has two levels: a manager (`finance.claims.approve`), then finance (`finance.claims.finance`). The claimant cannot approve, and the two approvers must be different people. Either level can return a claim to the claimant as a draft, or reject it.
+- **Posting:** finance approval posts Dr expenses and input VAT, Cr staff claims payable (2310). Reimbursement from a bank or cash account clears it.
+- **Visibility:** claimants see only their own claims; approvers, finance and ledger viewers see all. Another person's claim reads as not found.

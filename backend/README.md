@@ -102,6 +102,10 @@ In production, set `Auth:Authority` to the Ecosys authentication server (OpenID 
 | `finance.dimensions.manage` | Cost centres, departments, projects and the dimensions accounts require |
 | `finance.budgets.manage` | Prepare, import, submit, revise and roll forward budgets and forecasts |
 | `finance.budgets.approve` | Approve or return budgets and forecasts (not one the user prepared or submitted) |
+| `finance.assets.manage` | Asset categories and the register: capitalise, depreciate, revalue, impair, transfer, dispose |
+| `finance.claims.submit` | Make and submit one's own expense claims and attach receipts |
+| `finance.claims.approve` | Manager approval of expense claims; return or reject |
+| `finance.claims.finance` | Finance approval and posting of expense claims, reimbursement, claim settings |
 
 ## API
 
@@ -152,6 +156,11 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `…/dimensions`: `GET ?type=`, `POST`; `GET, PUT /{id}`; `PUT /{id}/project`; `GET, PUT /rules` | Cost centres, departments and projects; accounts that require them. Lines take `costCentreId`, `departmentId`, `projectId`. |
 | `…/budgets`: `GET ?fiscalYearId=&kind=`, `POST`; `GET, PUT, DELETE /{id}`; `GET /template.csv`; `POST /{id}/import`, `/submit`, `/return`, `/approve`, `/revise`, `/roll-forward` | Budgets and forecasts by account, period and dimension |
 | `GET …/reports/budget-vs-actual?budgetId=&throughPeriod=`, `…/rolling-forecast?forecastId=&asOf=`, `…/project-profitability?from=&to=` | Planning reports. Budget vs actual and the profit and loss take `branchId`, `costCentreId`, `departmentId`, `projectId`. |
+| `…/asset-categories`: `GET, POST`; `PUT /{id}` | Asset categories: accounts, depreciation defaults, wear and tear rate |
+| `…/fixed-assets`: `GET ?status=&categoryId=`, `POST`; `GET, PUT, DELETE /{id}`; `GET /{id}/history`; `POST /{id}/capitalise`, `/revalue`, `/impair`, `/transfer`, `/dispose` | Fixed asset register |
+| `GET …/fixed-assets/depreciation/preview?monthEnd=`; `POST …/fixed-assets/depreciation`; `GET …/fixed-assets/depreciation` | Monthly depreciation runs |
+| `GET …/reports/fixed-assets/register?asOf=`, `/movements?from=&to=`, `/reconciliation?asOf=`, `/capital-allowances?fiscalYearId=&taxRatePercent=` | Asset register, IAS 16 movement schedule, register to ledger check, wear and tear and deferred tax |
+| `…/expense-claims`: `GET ?status=&mine=`, `POST`; `GET, PUT, DELETE /{id}`; `POST /{id}/submit`, `/approve`, `/finance-approve`, `/return`, `/reject`, `/pay`; `GET, POST /{id}/receipts`; `GET /{id}/receipts/{attachmentId}`; `GET, PUT /settings` | Staff expense claims |
 | `GET /audit?entityType=&entityId=` | Audit trail |
 
 Errors are RFC 9457 problem responses with a stable `code`, such as `unbalanced`, `period_closed`, `segregation_of_duties`, `control_account` or `idempotency_key_reused`.

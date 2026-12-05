@@ -76,6 +76,11 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<Domain.Dimensions.Dimension> Dimensions => Set<Domain.Dimensions.Dimension>();
     public DbSet<Domain.Dimensions.DimensionRule> DimensionRules => Set<Domain.Dimensions.DimensionRule>();
     public DbSet<Domain.Budgets.Budget> Budgets => Set<Domain.Budgets.Budget>();
+    public DbSet<Domain.Assets.AssetCategory> AssetCategories => Set<Domain.Assets.AssetCategory>();
+    public DbSet<Domain.Assets.FixedAsset> FixedAssets => Set<Domain.Assets.FixedAsset>();
+    public DbSet<Domain.Assets.AssetEvent> AssetEvents => Set<Domain.Assets.AssetEvent>();
+    public DbSet<Domain.Claims.ExpenseClaim> ExpenseClaims => Set<Domain.Claims.ExpenseClaim>();
+    public DbSet<Domain.Claims.ExpenseClaimSettings> ExpenseClaimSettings => Set<Domain.Claims.ExpenseClaimSettings>();
 
     // Attachments
     public DbSet<Domain.Documents.Attachment> Attachments => Set<Domain.Documents.Attachment>();

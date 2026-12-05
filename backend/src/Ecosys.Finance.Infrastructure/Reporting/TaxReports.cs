@@ -188,6 +188,22 @@ public sealed class TaxReports(FinanceDbContext db, CompanyContext companies, Fi
                     original?.Date)));
             }
         }
+        if (ledger is null or TradeLedger.Payables)
+        {
+            // Input VAT on staff expense claims, by eTIMS receipt, in the period the claim was posted.
+            var claims = await db.ExpenseClaims.AsNoTracking()
+                .Where(c => c.CompanyId == companyId && c.PostingDate >= from && c.PostingDate <= to
+                            && (c.Status == Domain.Claims.ExpenseClaimStatus.Posted || c.Status == Domain.Claims.ExpenseClaimStatus.Paid))
+                .ToListAsync(ct);
+            foreach (var c in claims.OrderBy(c => c.PostingDate).ThenBy(c => c.Number, StringComparer.Ordinal))
+            {
+                foreach (var l in c.Lines.Where(l => l.TaxCodeId is { } t && vatCodes.ContainsKey(t)))
+                {
+                    result.Add(new Scheduled(TradeLedger.Payables, l.TaxCodeId!.Value, new VatScheduleRow(c.Id, "Expense claim", l.SupplierPin,
+                        l.Merchant ?? c.ClaimantName, l.EtimsInvoiceNumber, l.Date, vatCodes[l.TaxCodeId.Value], l.Net, l.TaxAmount, null, null)));
+                }
+            }
+        }
         return result;
     }
 

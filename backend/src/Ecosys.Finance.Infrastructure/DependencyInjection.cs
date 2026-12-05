@@ -61,6 +61,9 @@ public static class DependencyInjection
         services.AddScoped<Services.Planning.DimensionService>();
         services.AddScoped<Services.Planning.BudgetService>();
         services.AddScoped<PlanningReports>();
+        services.AddScoped<Services.Assets.FixedAssetService>();
+        services.AddScoped<FixedAssetReports>();
+        services.AddScoped<Services.Claims.ExpenseClaimService>();
         services.AddScoped<Exports.DocumentPdfs>();
         services.AddScoped<Services.Messaging.IEmailAttachmentRenderer, Exports.InvoiceAttachmentRenderer>();
         services.AddScoped<Services.Messaging.IEmailAttachmentRenderer, Exports.StatementAttachmentRenderer>();

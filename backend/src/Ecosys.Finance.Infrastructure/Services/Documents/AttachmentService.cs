@@ -85,7 +85,12 @@ public sealed class AttachmentService(
         if (!exists) throw new NotFoundException(entityType, entityId);
     }
 
-    /// <summary>Targets added by later modules (fixed assets, expense claims, budgets).</summary>
-    private Task<bool> TargetExtensionsAsync(Guid companyId, string entityType, Guid entityId, CancellationToken ct) =>
-        throw new NotFoundException("Record type", entityType);
+    private async Task<bool> TargetExtensionsAsync(Guid companyId, string entityType, Guid entityId, CancellationToken ct) => entityType switch
+    {
+        AttachmentTargets.FixedAsset => await db.FixedAssets.AnyAsync(x => x.Id == entityId && x.CompanyId == companyId, ct),
+        // Receipts on a claim: the claimant's own, or any for those who review claims (checked by the controller).
+        AttachmentTargets.ExpenseClaim => await db.ExpenseClaims.AnyAsync(x => x.Id == entityId && x.CompanyId == companyId, ct),
+        AttachmentTargets.Budget => await db.Budgets.AnyAsync(x => x.Id == entityId && x.CompanyId == companyId, ct),
+        _ => throw new NotFoundException("Record type", entityType),
+    };
 }

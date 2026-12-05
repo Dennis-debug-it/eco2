@@ -58,12 +58,25 @@ public static class Permissions
     /// <summary>Approve or return a submitted budget or forecast. Not the person who prepared or submitted it.</summary>
     public const string BudgetsApprove = "finance.budgets.approve";
 
+    /// <summary>Asset categories and the register: capitalise, depreciate, revalue, impair, transfer and dispose.</summary>
+    public const string AssetsManage = "finance.assets.manage";
+
+    /// <summary>Make and submit one's own expense claims. Claimants see only their own claims.</summary>
+    public const string ClaimsSubmit = "finance.claims.submit";
+
+    /// <summary>First-level (manager) approval of expense claims, and returning or rejecting them.</summary>
+    public const string ClaimsApprove = "finance.claims.approve";
+
+    /// <summary>Finance review: approve and post expense claims, record reimbursement, claim settings.</summary>
+    public const string ClaimsFinance = "finance.claims.finance";
+
     public static readonly IReadOnlyList<string> Every =
     [
         SetupManage, AccountsManage, PeriodsClose, PeriodsReopen, JournalsCreate,
         JournalsApprove, JournalsReverse, PostingsSystem, LedgerView, AuditView, TaxManage, YearEndClose,
         ReceivablesManage, ReceivablesCreditOverride, PayablesManage, PayablesApprove, CashManage, CashReconcile,
         MigrationManage, RevaluationRun, AttachmentsManage, DimensionsManage, BudgetsManage, BudgetsApprove,
+        AssetsManage, ClaimsSubmit, ClaimsApprove, ClaimsFinance,
     ];
 
     public static bool Has(System.Security.Claims.ClaimsPrincipal user, string permission) =>
