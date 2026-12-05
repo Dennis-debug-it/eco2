@@ -61,6 +61,16 @@ public abstract class PartiesControllerBase(TradeLedger ledger, PartyService par
     [Authorize(Permissions.LedgerView)]
     public Task<PartyStatement> Statement(Guid companyId, Guid partyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
         reports.StatementAsync(companyId, Ledger, partyId, from, to, ct);
+
+    [HttpGet("{partyId:guid}/statement.pdf")]
+    [Authorize(Permissions.LedgerView)]
+    public async Task<IActionResult> StatementPdf(Guid companyId, Guid partyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to,
+        [FromServices] Infrastructure.Exports.DocumentPdfs pdfs, CancellationToken ct)
+    {
+        await Parties.GetAsync(companyId, Ledger, partyId, ct);
+        var file = await pdfs.StatementAsync(companyId, partyId, from, to, ct);
+        return File(file.Content, file.ContentType, file.FileName);
+    }
 }
 
 [ApiController]
@@ -116,6 +126,16 @@ public abstract class TradeDocumentsControllerBase(TradeLedger ledger, TradeDocu
     [Authorize(Permissions.LedgerView)]
     public async Task<TradeDocumentResponse> Get(Guid companyId, Guid documentId, CancellationToken ct) =>
         TradeDocumentResponse.From(await Load(companyId, documentId, ct));
+
+    /// <summary>The document as a PDF: a tax invoice or credit note with its eTIMS signature once KRA has signed it.</summary>
+    [HttpGet("{documentId:guid}/pdf")]
+    [Authorize(Permissions.LedgerView)]
+    public async Task<IActionResult> Pdf(Guid companyId, Guid documentId, [FromServices] Infrastructure.Exports.DocumentPdfs pdfs, CancellationToken ct)
+    {
+        await Load(companyId, documentId, ct);
+        var file = await pdfs.DocumentAsync(companyId, documentId, ct);
+        return File(file.Content, file.ContentType, file.FileName);
+    }
 
     [HttpPost]
     public async Task<ActionResult<TradeDocumentResponse>> Create(Guid companyId, TradeDocumentRequest request, CancellationToken ct)

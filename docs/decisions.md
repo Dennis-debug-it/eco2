@@ -162,3 +162,15 @@ These rates are starting values that **must be confirmed by a tax adviser**. Eac
 **Decided.** The web app signs in with OpenID Connect Authorization Code flow with PKCE against Ecosys authentication, as a public client with no secret. The access token is short-lived and kept in session storage; silent renewal uses refresh tokens with rotation. The API already validates tokens from `Auth:Authority`.
 
 Until Ecosys authentication is available, the app signs in through the Development token endpoint, which does not exist outside Development.
+
+## 16. Document output and attachments
+
+**Implemented.**
+
+- PDFs are built with PDFsharp and MigraDoc **6.2.4, pinned**. It is the last MIT-licensed release: 6.5.0 and later are AGPL-3.0 and refuse to render without a commercial licence key, which a closed hosted product cannot accept. Do not upgrade it without a licence decision. Excel files use ClosedXML (MIT). QuestPDF was not used because its community licence ends at USD 1M revenue.
+- PDFs embed Liberation Sans (SIL Open Font License 1.1), metric-compatible with Arial, so output is identical on every server.
+- Excel exports keep amounts and dates as typed values, so finance teams can total and filter them.
+- A sales invoice PDF shows the KRA eTIMS receipt number and signature once signed, and says plainly when it is awaiting signature, rejected, a draft or void. A QR code for KRA verification is not yet printed (Designed).
+- Attachments are typed by their content (PDF, PNG, JPEG, WebP, HEIC, XLSX, DOCX, CSV, text), never by the name or type the browser sent, and are at most 10 MB. Each is stored with its SHA-256 and checked on every download. Downloads carry `nosniff` and a sandboxing content security policy.
+- Removing an attachment hides it but keeps the file, with who removed it and why: the Tax Procedures Act requires records to be kept for five years.
+- Files are stored in PostgreSQL by default, under the same tenant isolation and backups as the books. The file store is an interface, so an object store can replace it at scale.

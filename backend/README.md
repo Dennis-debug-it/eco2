@@ -98,6 +98,7 @@ In production, set `Auth:Authority` to the Ecosys authentication server (OpenID 
 | `finance.migration.manage` | Data migration imports |
 | `finance.postings.system` | Use the posting API (for integrations) |
 | `finance.audit.view` | Read the audit trail |
+| `finance.attachments.manage` | Attach and remove supporting documents |
 
 ## API
 
@@ -132,6 +133,18 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `…/etims`: `GET, PUT /settings`; `GET /status`; `GET /submissions`; `POST /submissions/{id}/retry` | KRA eTIMS |
 | `…/imports`: `GET /templates/{kind}`; `POST ?kind=&openingDate=`; `GET`; `GET /{id}`; `POST /{id}/commit`, `/discard` | Data migration |
 | `GET …/reports/trial-balance?asOf=&from=`, `…/profit-and-loss?from=&to=`, `…/balance-sheet?asOf=` | Financial statements |
+| `GET …/reports/cash-flow?from=&to=` | Statement of cash flows (indirect method) |
+| `…/recurring-journals`: `GET, POST`; `GET, PUT, DELETE /{id}`; `GET /{id}/journals`; `POST /{id}/approve`, `/pause`, `/resume`, `/end`; `POST /run-due` | Recurring journals; manual journals also take `autoReverseOn` for accruals |
+| `…/revaluations`: `GET`; `GET /preview?asOf=`; `POST /{asOf}` | Unrealised exchange revaluation, reversed the next day |
+| `…/tax`: `GET /vat-return?from=&to=`; `GET /vat-return/{ledger}?format=csv`; `GET /withholdings`; `PUT /withholdings/{id}/certificate` | VAT return, iTax VAT3 schedules, withholding certificate register |
+| `…/recurring-invoices`: `GET, POST`; `GET, PUT, DELETE /{id}`; `GET /{id}/invoices`; `POST /{id}/pause`, `/resume`, `/end` | Recurring invoices, optionally emailed |
+| `GET, PUT …/reminders/settings`; `GET …/reminders` | Payment reminder stages and the reminder log |
+| `POST …/sales-invoices/{id}/send`, `…/sales-credit-notes/{id}/send`, `…/customers/{id}/send-statement` | Email a document or statement (PDF attached) |
+| `GET …/emails`; `POST …/emails/{id}/retry`, `/cancel` | Email outbox |
+| `GET /notifications`; `POST /notifications/read`, `/read-all` | In-app notifications for the signed-in user |
+| `GET …/exports/{report}.{pdf\|xlsx}` | Reports as PDF or Excel: `trial-balance`, `profit-and-loss`, `balance-sheet`, `cash-flow`, `ageing`, `vat-return`, `withholdings`, `account-ledger` |
+| `GET …/{documents}/{id}/pdf`; `GET …/customers/{id}/statement.pdf` | Tax invoice, credit note or bill as PDF; party statement PDF |
+| `GET, POST …/attachments`; `GET …/attachments/{id}/content`; `POST …/attachments/{id}/remove` | Supporting documents (PDF, images, Office, CSV; 10 MB). Removal keeps the file for the retention period. |
 | `GET /audit?entityType=&entityId=` | Audit trail |
 
 Errors are RFC 9457 problem responses with a stable `code`, such as `unbalanced`, `period_closed`, `segregation_of_duties`, `control_account` or `idempotency_key_reused`.

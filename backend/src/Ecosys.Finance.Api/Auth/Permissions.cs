@@ -46,12 +46,15 @@ public static class Permissions
     /// <summary>Post period-end revaluation of foreign-currency balances.</summary>
     public const string RevaluationRun = "finance.revaluation.run";
 
+    /// <summary>Attach supporting documents to records, and remove them (with a reason).</summary>
+    public const string AttachmentsManage = "finance.attachments.manage";
+
     public static readonly IReadOnlyList<string> Every =
     [
         SetupManage, AccountsManage, PeriodsClose, PeriodsReopen, JournalsCreate,
         JournalsApprove, JournalsReverse, PostingsSystem, LedgerView, AuditView, TaxManage, YearEndClose,
         ReceivablesManage, ReceivablesCreditOverride, PayablesManage, PayablesApprove, CashManage, CashReconcile,
-        MigrationManage, RevaluationRun,
+        MigrationManage, RevaluationRun, AttachmentsManage,
     ];
 
     public static bool Has(System.Security.Claims.ClaimsPrincipal user, string permission) =>

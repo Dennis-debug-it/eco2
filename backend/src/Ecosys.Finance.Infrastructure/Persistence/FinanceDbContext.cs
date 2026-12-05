@@ -69,6 +69,10 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<Domain.Trade.ReminderSettings> ReminderSettings => Set<Domain.Trade.ReminderSettings>();
     public DbSet<Domain.Trade.ReminderLog> ReminderLogs => Set<Domain.Trade.ReminderLog>();
 
+    // Attachments
+    public DbSet<Domain.Documents.Attachment> Attachments => Set<Domain.Documents.Attachment>();
+    public DbSet<Domain.Documents.StoredFile> StoredFiles => Set<Domain.Documents.StoredFile>();
+
     // Data migration
     public DbSet<Domain.Migration.ImportBatch> ImportBatches => Set<Domain.Migration.ImportBatch>();
 
@@ -144,7 +148,7 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     {
         var now = clock.GetUtcNow();
         var entries = ChangeTracker.Entries()
-            .Where(e => e.Entity is not AuditEntry && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Where(e => e.Entity is not AuditEntry and not Domain.Documents.StoredFile && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .ToList();
 
         foreach (var entry in entries)
