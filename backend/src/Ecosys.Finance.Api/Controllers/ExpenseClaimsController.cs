@@ -26,6 +26,7 @@ public sealed record ExpenseClaimSettingsResponse(Guid? PayableAccountId, decima
 /// Staff expense claims: the claimant records receipts and submits; a manager approves; finance reviews, posts and
 /// reimburses. Claimants see only their own claims.
 /// </summary>
+[RequiresEdition(Edition.Professional)]
 [ApiController]
 [Route("api/v1/companies/{companyId:guid}/expense-claims")]
 public sealed class ExpenseClaimsController(ExpenseClaimService service, AttachmentService attachments) : ControllerBase

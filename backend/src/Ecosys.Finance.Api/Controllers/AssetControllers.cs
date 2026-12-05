@@ -41,6 +41,7 @@ public sealed record AssetEventResponse(Guid Id, AssetEventType Type, DateOnly D
 
 public sealed record DepreciationRunRequest(DateOnly MonthEnd);
 
+[RequiresEdition(Edition.Professional)]
 [ApiController]
 [Route("api/v1/companies/{companyId:guid}/asset-categories")]
 public sealed class AssetCategoriesController(FixedAssetService service) : ControllerBase
@@ -65,6 +66,7 @@ public sealed class AssetCategoriesController(FixedAssetService service) : Contr
 /// The fixed asset register (IAS 16): register in draft, capitalise, then depreciate monthly. Revaluation, impairment,
 /// transfer and disposal each post their own journal, catching up any depreciation not yet charged.
 /// </summary>
+[RequiresEdition(Edition.Professional)]
 [ApiController]
 [Route("api/v1/companies/{companyId:guid}/fixed-assets")]
 public sealed class FixedAssetsController(FixedAssetService service) : ControllerBase
@@ -146,6 +148,7 @@ public sealed class FixedAssetsController(FixedAssetService service) : Controlle
         (await service.DepreciationJournalsAsync(companyId, ct)).Select(Contracts.JournalResponse.From);
 }
 
+[RequiresEdition(Edition.Professional)]
 [ApiController]
 [Route("api/v1/companies/{companyId:guid}/reports/fixed-assets")]
 public sealed class FixedAssetReportsController(FixedAssetReports reports) : ControllerBase

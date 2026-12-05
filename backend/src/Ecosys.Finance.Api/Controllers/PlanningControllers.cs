@@ -40,6 +40,7 @@ public sealed class DimensionsController(DimensionService service) : ControllerB
 
     [HttpPost]
     [Authorize(Permissions.DimensionsManage)]
+    [RequiresEdition(Edition.Professional)]
     public async Task<ActionResult<DimensionResponse>> Create(Guid companyId, DimensionRequest request, CancellationToken ct)
     {
         var dimension = await service.CreateAsync(companyId, request, ct);
@@ -48,12 +49,14 @@ public sealed class DimensionsController(DimensionService service) : ControllerB
 
     [HttpPut("{id:guid}")]
     [Authorize(Permissions.DimensionsManage)]
+    [RequiresEdition(Edition.Professional)]
     public async Task<DimensionResponse> Update(Guid companyId, Guid id, DimensionUpdateRequest request, CancellationToken ct) =>
         DimensionResponse.From(await service.UpdateAsync(companyId, id, request, ct));
 
     /// <summary>Customer, dates, contract value and status of a project.</summary>
     [HttpPut("{id:guid}/project")]
     [Authorize(Permissions.DimensionsManage)]
+    [RequiresEdition(Edition.Professional)]
     public async Task<DimensionResponse> SetProject(Guid companyId, Guid id, ProjectDetailsRequest request, CancellationToken ct) =>
         DimensionResponse.From(await service.SetProjectAsync(companyId, id, request, ct));
 
@@ -65,6 +68,7 @@ public sealed class DimensionsController(DimensionService service) : ControllerB
     /// <summary>Sets the dimensions every line on the account must carry; an empty list removes the requirement.</summary>
     [HttpPut("rules")]
     [Authorize(Permissions.DimensionsManage)]
+    [RequiresEdition(Edition.Professional)]
     public async Task<IEnumerable<DimensionRuleResponse>> SetRules(Guid companyId, DimensionRulesRequest request, CancellationToken ct) =>
         (await service.SetRulesAsync(companyId, request, ct)).Select(r => new DimensionRuleResponse(r.AccountId, r.Type));
 }
@@ -93,6 +97,7 @@ public sealed record RollForwardRequest(DateOnly ActualsThrough);
 /// draft, submitted, and approved by someone else; a change to an approved version is a new revision that supersedes it
 /// when approved.
 /// </summary>
+[RequiresEdition(Edition.Professional)]
 [ApiController]
 [Route("api/v1/companies/{companyId:guid}/budgets")]
 public sealed class BudgetsController(BudgetService service, Infrastructure.Persistence.FinanceDbContext db) : ControllerBase
@@ -184,6 +189,7 @@ public sealed class BudgetsController(BudgetService service, Infrastructure.Pers
             a => a.Id, a => a.Type, ct);
 }
 
+[RequiresEdition(Edition.Professional)]
 [ApiController]
 [Route("api/v1/companies/{companyId:guid}/reports")]
 public sealed class PlanningReportsController(PlanningReports reports) : ControllerBase

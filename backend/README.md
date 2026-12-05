@@ -1,6 +1,6 @@
 # Ecosys Finance: back end
 
-ASP.NET Core 10 REST API with EF Core 10 and PostgreSQL 16. It covers the Essentials edition:
+ASP.NET Core 10 REST API with EF Core 10 and PostgreSQL 16. It covers all three editions. Essentials:
 
 - Platform core: tenants (isolated by PostgreSQL row-level security), companies, branches, currencies and rates, approval limits and the audit trail
 - General ledger: chart of accounts from a Kenyan template, fiscal years and periods with close, reopen and year-end close, journals with maker-checker approval, the posting engine, reversals, the trial balance, profit and loss, balance sheet and account ledgers
@@ -9,6 +9,8 @@ ASP.NET Core 10 REST API with EF Core 10 and PostgreSQL 16. It covers the Essent
 - Cash and banking: bank and cash accounts, transfers, cashbook entries, statement import, matching and reconciliation, the cash position, and M-Pesa C2B receipts
 - KRA eTIMS: invoices and credit notes signed through an outbox, with retries and no duplicate submission
 - Data migration: staged CSV import of masters, open items and the opening trial balance
+
+Professional adds dimensions (cost centres, departments, projects), budgets and forecasts, fixed assets with capital allowances, expense claims and project profitability. Enterprise adds intercompany transactions, group consolidation, the integration inbox and financial intelligence (anomaly checks, a 13-week cash forecast and key indicators).
 
 Design decisions are recorded in [docs/decisions.md](../docs/decisions.md).
 
@@ -106,6 +108,19 @@ In production, set `Auth:Authority` to the Ecosys authentication server (OpenID 
 | `finance.claims.submit` | Make and submit one's own expense claims and attach receipts |
 | `finance.claims.approve` | Manager approval of expense claims; return or reject |
 | `finance.claims.finance` | Finance approval and posting of expense claims, reimbursement, claim settings |
+| `finance.integration.manage` | Review, retry and ignore integration inbox events; map source account keys |
+| `finance.intercompany.manage` | Intercompany accounts and transactions |
+| `finance.consolidation.manage` | Consolidation groups and group adjustments |
+
+### Editions
+
+The `ecosys_edition` claim (`Essentials`, `Professional` or `Enterprise`) decides which features a token can use. A token without it gets `Entitlements:DefaultEdition` (Essentials unless configured). A route above the edition answers `403` with code `edition_required`, whatever the permissions. `GET /api/v1/entitlements` returns the edition and its feature keys, so a client can hide what is not included. Reading dimensions stays open in every edition, so lines tagged earlier still show their codes.
+
+| Edition | Features |
+|---|---|
+| Essentials | Ledger, receivables, payables, cash and banking, tax, eTIMS, period end, reports, exports, imports |
+| Professional | `dimensions`, `budgets`, `fixed-assets`, `expense-claims`, `project-accounting` |
+| Enterprise | `intercompany`, `consolidation`, `integration-inbox`, `intelligence` |
 
 ## API
 
@@ -161,6 +176,13 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `GET …/fixed-assets/depreciation/preview?monthEnd=`; `POST …/fixed-assets/depreciation`; `GET …/fixed-assets/depreciation` | Monthly depreciation runs |
 | `GET …/reports/fixed-assets/register?asOf=`, `/movements?from=&to=`, `/reconciliation?asOf=`, `/capital-allowances?fiscalYearId=&taxRatePercent=` | Asset register, IAS 16 movement schedule, register to ledger check, wear and tear and deferred tax |
 | `…/expense-claims`: `GET ?status=&mine=`, `POST`; `GET, PUT, DELETE /{id}`; `POST /{id}/submit`, `/approve`, `/finance-approve`, `/return`, `/reject`, `/pay`; `GET, POST /{id}/receipts`; `GET /{id}/receipts/{attachmentId}`; `GET, PUT /settings` | Staff expense claims |
+| `POST …/integration/events` (`finance.postings.system`) | Receive an event: `202` when new, `200` with `duplicate: true` when the same source and event id arrive again, `409 event_conflict` when they arrive with different content |
+| `GET …/integration/events?status=&source=`; `GET /{id}`; `POST /{id}/retry`, `/ignore`; `GET …/integration/summary`; `GET, PUT …/integration/account-maps`; `DELETE /{id}` | Integration inbox |
+| `GET, PUT …/intercompany/accounts`; `GET, POST …/intercompany/transactions`; `GET /{id}` | Intercompany accounts and transactions, posted to both companies at once |
+| `GET /intercompany/reconciliation?asOf=` | Intercompany balances of every pair of companies, with differences |
+| `/consolidation-groups`: `GET, POST`; `GET, PUT /{id}`; `GET, POST /{id}/adjustments`; `DELETE /{id}/adjustments/{adjustmentId}`; `GET /{id}/consolidation?from=&to=` | Consolidation groups, group-only adjustments, the consolidated trial balance and summary |
+| `GET …/intelligence/anomalies?from=&to=`, `/cash-forecast?asOf=&weeks=`, `/indicators?asOf=` | Anomaly findings with the first-digit test, cash forecast, key indicators |
+| `GET /entitlements` | The caller's edition and features |
 | `GET /audit?entityType=&entityId=` | Audit trail |
 
 Errors are RFC 9457 problem responses with a stable `code`, such as `unbalanced`, `period_closed`, `segregation_of_duties`, `control_account` or `idempotency_key_reused`.
@@ -183,6 +205,28 @@ POST /api/v1/companies/{companyId}/postings
 ```
 
 The first call returns `201 Created`. A retry with the same key and content returns `200 OK` with the same journal. The same key with different content returns `409 idempotency_key_reused`. A line without `currencyCode` is in the base currency. A foreign-currency line without `exchangeRate` uses the stored rate for the entry date.
+
+### Sending events to the integration inbox (Enterprise)
+
+A system that does not know the chart of accounts sends its own account keys; finance maps each key once. An event that cannot post waits in the inbox, is retried on a backoff, and can be retried by hand after the fix.
+
+```json
+POST /api/v1/companies/{companyId}/integration/events
+{
+  "source": "pos",
+  "eventId": "Z-2026-03-02-TILL1",
+  "eventType": "pos.day-end",
+  "payload": {
+    "date": "2026-03-02",
+    "description": "Till 1 day sales",
+    "lines": [
+      { "accountCode": "1130", "debit": 11600, "credit": 0 },
+      { "account": "SALES-GOODS", "debit": 0, "credit": 10000, "costCentreCode": "SHOP1" },
+      { "accountCode": "2200", "debit": 0, "credit": 1600 }
+    ]
+  }
+}
+```
 
 ## Migrations
 

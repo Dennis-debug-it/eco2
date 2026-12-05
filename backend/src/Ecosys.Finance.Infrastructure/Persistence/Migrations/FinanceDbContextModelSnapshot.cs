@@ -2039,6 +2039,400 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                     b.ToTable("stored_files", (string)null);
                 });
 
+            modelBuilder.Entity("Ecosys.Finance.Domain.Group.ConsolidationAdjustment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("lines");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_consolidation_adjustments");
+
+                    b.HasIndex("GroupId", "Date")
+                        .HasDatabaseName("ix_consolidation_adjustments_group_id_date");
+
+                    b.ToTable("consolidation_adjustments", (string)null);
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Group.ConsolidationGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency")
+                        .IsFixedLength();
+
+                    b.Property<string>("Members")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("members");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("ParentCompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_company_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_consolidation_groups");
+
+                    b.HasIndex("ParentCompanyId")
+                        .HasDatabaseName("ix_consolidation_groups_parent_company_id");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_consolidation_groups_tenant_id_name");
+
+                    b.ToTable("consolidation_groups", (string)null);
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Group.IntercompanyAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid>("CounterpartyCompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("counterparty_company_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_intercompany_accounts");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_intercompany_accounts_account_id");
+
+                    b.HasIndex("CounterpartyCompanyId")
+                        .HasDatabaseName("ix_intercompany_accounts_counterparty_company_id");
+
+                    b.HasIndex("CompanyId", "CounterpartyCompanyId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_intercompany_accounts_company_id_counterparty_company_id");
+
+                    b.ToTable("intercompany_accounts", (string)null);
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Group.IntercompanyTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal>("ExchangeRate")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)")
+                        .HasColumnName("exchange_rate");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference");
+
+                    b.Property<decimal>("SourceAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("source_amount");
+
+                    b.Property<Guid>("SourceCompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_company_id");
+
+                    b.Property<Guid?>("SourceJournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_journal_id");
+
+                    b.Property<string>("SourceLines")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("source_lines");
+
+                    b.Property<decimal>("TargetAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("target_amount");
+
+                    b.Property<Guid>("TargetCompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_company_id");
+
+                    b.Property<Guid?>("TargetJournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_journal_id");
+
+                    b.Property<string>("TargetLines")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("target_lines");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_intercompany_transactions");
+
+                    b.HasIndex("SourceJournalId")
+                        .HasDatabaseName("ix_intercompany_transactions_source_journal_id");
+
+                    b.HasIndex("TargetJournalId")
+                        .HasDatabaseName("ix_intercompany_transactions_target_journal_id");
+
+                    b.HasIndex("SourceCompanyId", "Date")
+                        .HasDatabaseName("ix_intercompany_transactions_source_company_id_date");
+
+                    b.HasIndex("TargetCompanyId", "Date")
+                        .HasDatabaseName("ix_intercompany_transactions_target_company_id_date");
+
+                    b.ToTable("intercompany_transactions", (string)null);
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Integration.IntegrationAccountMap", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("source");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_integration_account_maps");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_integration_account_maps_account_id");
+
+                    b.HasIndex("CompanyId", "Source", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_integration_account_maps_company_id_source_key");
+
+                    b.ToTable("integration_account_maps", (string)null);
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Integration.IntegrationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("EventId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("event_id");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("event_type");
+
+                    b.Property<string>("IgnoreReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("ignore_reason");
+
+                    b.Property<string>("IgnoredBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("ignored_by");
+
+                    b.Property<Guid?>("JournalEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_entry_id");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<DateTimeOffset?>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payload_hash");
+
+                    b.Property<DateTimeOffset?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_integration_events");
+
+                    b.HasIndex("JournalEntryId")
+                        .HasDatabaseName("ix_integration_events_journal_entry_id");
+
+                    b.HasIndex("CompanyId", "Source", "EventId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_integration_events_company_id_source_event_id");
+
+                    b.HasIndex("TenantId", "Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_integration_events_tenant_id_status_next_attempt_at");
+
+                    b.ToTable("integration_events", (string)null);
+                });
+
             modelBuilder.Entity("Ecosys.Finance.Domain.Journals.JournalEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5264,6 +5658,112 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_attachments_stored_files_storage_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Group.ConsolidationAdjustment", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Group.ConsolidationGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_consolidation_adjustments_consolidation_groups_group_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Group.ConsolidationGroup", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("ParentCompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_consolidation_groups_companies_parent_company_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Group.IntercompanyAccount", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_intercompany_accounts_accounts_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_intercompany_accounts_companies_company_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CounterpartyCompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_intercompany_accounts_companies_counterparty_company_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Group.IntercompanyTransaction", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("SourceCompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_intercompany_transactions_companies_source_company_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Journals.JournalEntry", null)
+                        .WithMany()
+                        .HasForeignKey("SourceJournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_intercompany_transactions_journal_entries_source_journal_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("TargetCompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_intercompany_transactions_companies_target_company_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Journals.JournalEntry", null)
+                        .WithMany()
+                        .HasForeignKey("TargetJournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_intercompany_transactions_journal_entries_target_journal_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Integration.IntegrationAccountMap", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_account_maps_accounts_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_account_maps_companies_company_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Integration.IntegrationEvent", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_events_companies_company_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Journals.JournalEntry", null)
+                        .WithMany()
+                        .HasForeignKey("JournalEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_integration_events_journal_entries_journal_entry_id");
                 });
 
             modelBuilder.Entity("Ecosys.Finance.Domain.Journals.JournalEntry", b =>

@@ -20,9 +20,10 @@ public sealed class TemplateBooks
     public Guid Tax(string code) => Taxes[code].Id;
     public string Url(string path = "") => $"/api/v1/companies/{CompanyId}{path}";
 
-    public static async Task<TemplateBooks> Create(FinanceApiFactory factory, string code = "KE01")
+    /// <summary>A new tenant, or another company in an existing one.</summary>
+    public static async Task<TemplateBooks> Create(FinanceApiFactory factory, string code = "KE01", Guid? tenant = null)
     {
-        var tenantId = Guid.NewGuid();
+        var tenantId = tenant ?? Guid.NewGuid();
         var maker = factory.ClientFor(tenantId, "maker@example.test");
         var checker = factory.ClientFor(tenantId, "checker@example.test");
 

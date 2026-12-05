@@ -21,6 +21,7 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["Email:Smtp:Host"]))
     builder.Services.AddSingleton<Ecosys.Finance.Infrastructure.Services.Messaging.IEmailSender, Ecosys.Finance.Infrastructure.Services.Messaging.SmtpEmailSender>();
 builder.Services.AddFinanceInfrastructure(connectionString);
 builder.Services.AddFinanceAuth(builder.Configuration);
+builder.Services.Configure<Ecosys.Finance.Api.Auth.EntitlementOptions>(builder.Configuration.GetSection(Ecosys.Finance.Api.Auth.EntitlementOptions.Section));
 // Background jobs: M-Pesa retries and the eTIMS outbox. Tests switch them off to drive the work directly.
 if (builder.Configuration.GetValue("BackgroundJobs:Enabled", true))
 {

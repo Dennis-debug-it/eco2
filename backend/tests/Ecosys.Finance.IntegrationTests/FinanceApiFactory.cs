@@ -70,16 +70,20 @@ public sealed class FinanceApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Auth:SigningKey", SigningKey);
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("BackgroundJobs:Enabled", "false");
+        builder.UseSetting("Entitlements:DefaultEdition", "Enterprise");
         if (ConfigureTestServices is { } configure) builder.ConfigureTestServices(configure);
     }
 
     /// <summary>An HTTP client signed in as the given user of the given tenant.</summary>
-    public HttpClient ClientFor(Guid tenantId, string userId, params string[] permissions)
+    public HttpClient ClientFor(Guid tenantId, string userId, params string[] permissions) => ClientFor(tenantId, userId, null, permissions);
+
+    /// <summary>An HTTP client whose token carries the given edition (none: the configured default, Enterprise in tests).</summary>
+    public HttpClient ClientFor(Guid tenantId, string userId, Edition? edition, params string[] permissions)
     {
         var client = CreateClient();
         var token = DevTokenEndpoint.Issue(
             new AuthOptions { Issuer = "ecosys-test", Audience = "ecosys-finance", SigningKey = SigningKey },
-            tenantId, userId, permissions.Length == 0 ? [Permissions.All] : permissions);
+            tenantId, userId, permissions.Length == 0 ? [Permissions.All] : permissions, edition);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
     }

@@ -234,3 +234,59 @@ History must be imported before the opening balances. The opening balance import
 - **Approval** has two levels: a manager (`finance.claims.approve`), then finance (`finance.claims.finance`). The claimant cannot approve, and the two approvers must be different people. Either level can return a claim to the claimant as a draft, or reject it.
 - **Posting:** finance approval posts Dr expenses and input VAT, Cr staff claims payable (2310). Reimbursement from a bank or cash account clears it.
 - **Visibility:** claimants see only their own claims; approvers, finance and ledger viewers see all. Another person's claim reads as not found.
+
+## 23. Editions
+
+**Implemented.** Features are sold in three editions: Essentials, Professional and Enterprise.
+
+- **Source of truth:** the edition comes from the `ecosys_edition` claim in the access token, set by Ecosys authentication from the tenant's subscription. The API does not keep its own copy, so an upgrade takes effect at the next token refresh. Without the claim, `Entitlements:DefaultEdition` applies (Essentials).
+- **Enforcement:** controllers carry `[RequiresEdition]`, checked before permissions are considered, and answer `403 edition_required`. Editions only hide features; they never change how a posting is made, so downgrading leaves the books intact.
+- **Downgrades:** data from a higher edition stays and is still reported in the ledger (journals tagged with a project, assets already capitalised). Reading dimensions stays open so their codes still display. Only managing the higher-edition features is refused.
+- **Clients** read `GET /api/v1/entitlements` and hide what is not included.
+
+## 24. Integration inbox
+
+**Implemented (Enterprise).** Other systems send business events; each event becomes at most one journal.
+
+- **Exactly once:** an event is identified by source and event id. A repeat with identical content (by SHA-256 of the payload) returns the first result; different content under the same id is a conflict. Posting uses the idempotency key `inbox:{source}:{eventId}`, so even a crash between posting and marking the event cannot post twice.
+- **Accounts:** a line names a chart code (`accountCode`) or the source's own key (`account`), mapped once per source. Branch and dimension codes are resolved the same way.
+- **Failures** (an unmapped key, an unbalanced event, a closed period) leave the event `Failed` with the error code and message. The scheduler retries after 5, 10, 20, 40 and 80 minutes; after six attempts it waits for a person. People with `finance.integration.manage` are notified at the first failure. They can fix the cause and retry, or ignore the event with a reason; an ignored event can still be retried later.
+- **Events with no lines** (informational events) are recorded as ignored with nothing to post, so the source can send everything without filtering.
+- **Payloads** are kept as received (up to 256 KB) for audit and support.
+
+## 25. Intercompany
+
+**Implemented (Enterprise).** A transaction between two companies of the tenant posts in both, in one database transaction.
+
+- Each company sets one intercompany account per counterparty: a postable asset or liability account, not a control account.
+- The user gives each side's own lines (for example income in the parent, the expense in the subsidiary). The system adds the intercompany account line that balances each side, and refuses the transaction (`intercompany_mismatch`) unless the two intercompany amounts mirror each other at the rate between the two base currencies.
+- Both journals share the number from the `IC` series of the source company. They are system journals: a person with `finance.intercompany.manage` raises them, without maker-checker, as with other sub-ledger postings.
+- **Reconciliation** compares each pair's balances at a date, translating the counterparty's at the closing rate. Differences show a posting on one side only, or exchange movement on foreign balances.
+
+## 26. Consolidation
+
+**Implemented (Enterprise).** Group accounts under IFRS 10, computed on request from the members' ledgers. Nothing is posted to any company.
+
+- **Groups** have a parent (whose base currency is the group currency) and members with an ownership percentage, an optional historical rate and the parent's investment account code.
+- **Translation** (IAS 21): assets and liabilities at the closing rate, income and expenses at the average of the period's stored rates (the closing rate when there are none), share capital and reserves at the historical rate. The difference goes to the foreign currency translation reserve. Notes list every fallback used.
+- **Eliminations:**
+  - Intercompany balances on the intercompany accounts, when every counterparty is in the group.
+  - Intercompany income and expenses from intercompany transactions in the period. What does not cancel shows as an intercompany difference.
+  - The parent's investment against the subsidiary's share capital, with goodwill as the excess (the proportionate method for non-controlling interests).
+  - Non-controlling interests take their share of the subsidiary's equity, reserves and profit. Profit is split between owners and non-controlling interests.
+- **Adjustments** that exist only in the group accounts (unrealised profit in stock, group-level accruals) are balanced lines by account code, dated, and apply to any period containing their date.
+- **Limits:** acquisitions are treated as at the start of the subsidiary's books (no pre-acquisition reserves split), there is no equity accounting for associates, and step acquisitions are out of scope. These are entered as group adjustments when needed.
+
+## 27. Financial intelligence
+
+**Implemented (Enterprise).** Explainable rules, not a black box: every finding says why it was raised.
+
+- **Anomalies** for a period:
+  - Possible duplicate supplier bills: the same supplier invoice number, or the same amount within seven days.
+  - Manual journals dated on a weekend, or posted outside 06:00 to 21:00 East Africa Time.
+  - Round-sum manual entries of 100,000 or more.
+  - Amounts more than four standard deviations above an account's average for the previous year (with at least 20 entries).
+  - An account idle for a year that a manual journal uses again.
+  - The first-digit (Benford) test on expense debits, using Nigrini's mean absolute deviation thresholds, once there are at least 300 postings.
+- **Cash forecast** for 13 weeks (up to 52) from the bank and cash balances: open customer invoices and supplier bills by due date (overdue ones in the first week), approved claims not yet reimbursed, and the invoices recurring templates will raise, collected on the customer's terms. Customer items more than 90 days overdue are shown as at risk and left out. It shows the lowest balance and the first week that goes negative.
+- **Key indicators** at a date: current and quick ratios, gross and net margins over the last twelve months, debtor and creditor days, and, when cash fell over the year, the monthly net burn and the months of cash left. They use account categories, so a chart must categorise its accounts.

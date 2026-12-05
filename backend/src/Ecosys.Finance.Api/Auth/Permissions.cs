@@ -70,13 +70,22 @@ public static class Permissions
     /// <summary>Finance review: approve and post expense claims, record reimbursement, claim settings.</summary>
     public const string ClaimsFinance = "finance.claims.finance";
 
+    /// <summary>The integration inbox: review, retry and ignore events from other systems, and map their account keys.</summary>
+    public const string IntegrationManage = Infrastructure.Services.Integration.IntegrationInboxService.AudiencePermission;
+
+    /// <summary>Intercompany accounts and transactions, posted to both companies at once.</summary>
+    public const string IntercompanyManage = "finance.intercompany.manage";
+
+    /// <summary>Consolidation groups and group-level adjustments. Viewing a consolidation needs only LedgerView.</summary>
+    public const string ConsolidationManage = "finance.consolidation.manage";
+
     public static readonly IReadOnlyList<string> Every =
     [
         SetupManage, AccountsManage, PeriodsClose, PeriodsReopen, JournalsCreate,
         JournalsApprove, JournalsReverse, PostingsSystem, LedgerView, AuditView, TaxManage, YearEndClose,
         ReceivablesManage, ReceivablesCreditOverride, PayablesManage, PayablesApprove, CashManage, CashReconcile,
         MigrationManage, RevaluationRun, AttachmentsManage, DimensionsManage, BudgetsManage, BudgetsApprove,
-        AssetsManage, ClaimsSubmit, ClaimsApprove, ClaimsFinance,
+        AssetsManage, ClaimsSubmit, ClaimsApprove, ClaimsFinance, IntegrationManage, IntercompanyManage, ConsolidationManage,
     ];
 
     public static bool Has(System.Security.Claims.ClaimsPrincipal user, string permission) =>
