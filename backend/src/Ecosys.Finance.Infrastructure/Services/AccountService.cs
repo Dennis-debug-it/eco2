@@ -24,6 +24,7 @@ public sealed class AccountService(FinanceDbContext db, CompanyContext companies
         await companies.EnsureExistsAsync(companyId, ct);
         var account = Account.Create(companyId, request.Code, request.Name, request.Type, request.ParentId,
             request.IsPostable, request.IsControlAccount, request.CurrencyCode, request.Category);
+        account.SetCostType(request.CostType);
 
         if (await db.Accounts.AnyAsync(a => a.CompanyId == companyId && a.Code == account.Code, ct))
             throw new ConflictException("duplicate_code", $"An account with code {account.Code} already exists.");
@@ -42,6 +43,7 @@ public sealed class AccountService(FinanceDbContext db, CompanyContext companies
         account.Rename(request.Name);
         account.SetParent(request.ParentId);
         if (request.Category is not null) account.SetCategory(request.Category);
+        account.SetCostType(request.CostType);
         await EnsureValidParentAsync(companyId, account, request.ParentId, ct);
         if (request.IsActive) account.Activate();
         else account.Deactivate();

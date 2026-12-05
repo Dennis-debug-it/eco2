@@ -5,6 +5,7 @@ import { Select } from "./ui";
 
 export type DimensionType = "CostCentre" | "Department" | "Project";
 export type ProjectStatus = "Planned" | "Active" | "Completed" | "Closed";
+export type ProjectKind = "Project" | "Contract" | "WorkOrder";
 
 export interface Dimension {
   id: string;
@@ -19,6 +20,8 @@ export interface Dimension {
   endDate: IsoDate | null;
   contractValue: number | null;
   projectStatus: ProjectStatus | null;
+  projectKind?: ProjectKind | null;
+  estimatedTotalCost?: number | null;
 }
 
 export const dimensionTypes: { type: DimensionType; label: string; key: "costCentreId" | "departmentId" | "projectId" }[] = [

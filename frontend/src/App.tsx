@@ -32,6 +32,7 @@ const assets = () => import("./pages/Assets");
 const claims = () => import("./pages/Claims");
 const enterprise = () => import("./pages/Enterprise");
 const cash = () => import("./pages/Cash");
+const analysis = () => import("./pages/Analysis");
 
 const essentialsRoutes: RouteObject[] = [
   { path: "recurring-journals", ...lazyPage(periodEnd, "RecurringJournals") },
@@ -55,10 +56,16 @@ const essentialsRoutes: RouteObject[] = [
   { path: "cashbook", ...lazyPage(cash, "CashbookEntries") },
   { path: "cashbook/new", ...lazyPage(cash, "CashbookEntryForm") },
   { path: "cashbook/:id", ...lazyPage(cash, "CashbookEntryDetail") },
+  { path: "tax/reconciliation", ...lazyPage(analysis, "TaxReconciliationPage") },
+  { path: "mpesa/missed", ...lazyPage(analysis, "MissedCallbacks") },
+  { path: "supplier-statements", ...lazyPage(analysis, "SupplierStatement") },
 ];
 
 /** Professional edition. The API answers 403 edition_required when the company's edition lacks the feature. */
 const professionalRoutes: RouteObject[] = [
+  { path: "reports/profitability", ...lazyPage(analysis, "ProfitabilityPage") },
+  { path: "reports/cost-centre-performance", ...lazyPage(analysis, "CostCentrePerformancePage") },
+  { path: "reports/contract-wip", ...lazyPage(analysis, "ContractWipPage") },
   { path: "dimensions", ...lazyPage(planning, "Dimensions") },
   { path: "budgets", ...lazyPage(planning, "Budgets") },
   { path: "budgets/new", ...lazyPage(planning, "BudgetForm") },

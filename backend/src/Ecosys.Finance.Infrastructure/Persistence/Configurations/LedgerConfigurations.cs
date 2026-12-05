@@ -17,6 +17,7 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         b.Property(x => x.Name).HasMaxLength(200);
         b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Category).HasConversion<string>().HasMaxLength(40);
+        b.Property(x => x.CostType).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength();
         b.HasIndex(x => new { x.TenantId, x.CompanyId, x.Code }).IsUnique();
         b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);

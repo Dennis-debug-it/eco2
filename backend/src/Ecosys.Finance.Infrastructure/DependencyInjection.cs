@@ -39,8 +39,10 @@ public static class DependencyInjection
         services.AddScoped<Services.Trade.AllocationService>();
         services.AddScoped<Services.Trade.TradeDocumentService>();
         services.AddScoped<Services.Trade.SettlementService>();
+        services.AddScoped<Services.Trade.SupplierStatementService>();
         services.AddScoped<TradeReports>();
         services.AddScoped<TaxReports>();
+        services.AddScoped<TaxFiling>();
         services.AddScoped<Services.Banking.BankAccountService>();
         services.AddScoped<Services.Banking.CashService>();
         services.AddScoped<Services.Banking.StatementService>();
@@ -62,6 +64,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Planning.DimensionService>();
         services.AddScoped<Services.Planning.BudgetService>();
         services.AddScoped<PlanningReports>();
+        services.AddScoped<CostingReports>();
         services.AddScoped<Services.Assets.FixedAssetService>();
         services.AddScoped<FixedAssetReports>();
         services.AddScoped<Services.Claims.ExpenseClaimService>();

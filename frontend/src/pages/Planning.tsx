@@ -5,7 +5,7 @@ import { accountLabel, byId, useAccounts, useAction, useCompanyId, useCompanyPat
 import type { AccountType, IsoDate } from "../api/types";
 import { Permission, useSession } from "../auth/session";
 import { Attachments } from "../components/Attachments";
-import { type Dimension, type DimensionType, DimensionSelect, dimensionLabel, dimensionTypes, type ProjectStatus, useDimensions } from "../components/Dimensions";
+import { type Dimension, type DimensionType, DimensionSelect, dimensionLabel, dimensionTypes, type ProjectKind, type ProjectStatus, useDimensions } from "../components/Dimensions";
 import { AccountSelect, PartySelect } from "../components/pickers";
 import { Table } from "../components/Table";
 import { AmountInput, Badge, Button, Card, ErrorMessage, Field, Input, PageHeader, QueryState, Select } from "../components/ui";
@@ -56,6 +56,7 @@ export function Dimensions() {
                     { header: "Customer", cell: (d: Dimension) => (d.customerId ? customers.get(d.customerId)?.name : "") },
                     { header: "Dates", cell: (d: Dimension) => (d.startDate ? `${date(d.startDate)} – ${date(d.endDate)}` : "") },
                     { header: "Contract", align: "right" as const, cell: (d: Dimension) => (d.contractValue ? money(d.contractValue) : "") },
+                    { header: "Kind", cell: (d: Dimension) => (d.projectKind ? humanize(d.projectKind) : "") },
                     { header: "Project status", cell: (d: Dimension) => (d.projectStatus ? humanize(d.projectStatus) : "") },
                   ]
                 : []),
@@ -82,6 +83,8 @@ function DimensionEditor({ type, dimension, siblings, onDone }: { type: Dimensio
     endDate: dimension?.endDate ?? "",
     contractValue: dimension?.contractValue ? String(dimension.contractValue) : "",
     projectStatus: (dimension?.projectStatus ?? "Active") as ProjectStatus,
+    projectKind: (dimension?.projectKind ?? "Project") as ProjectKind,
+    estimatedTotalCost: dimension?.estimatedTotalCost ? String(dimension.estimatedTotalCost) : "",
   });
   const save = useAction(async () => {
     const common = { name: form.name, parentId: form.parentId || null, managerUserId: form.managerUserId || null, isActive: form.isActive };
@@ -95,6 +98,8 @@ function DimensionEditor({ type, dimension, siblings, onDone }: { type: Dimensio
         endDate: form.endDate || null,
         contractValue: form.contractValue ? parseAmount(form.contractValue) : null,
         status: form.projectStatus,
+        kind: form.projectKind,
+        estimatedTotalCost: form.estimatedTotalCost ? parseAmount(form.estimatedTotalCost) : null,
       });
     return saved;
   }, onDone);
@@ -130,7 +135,21 @@ function DimensionEditor({ type, dimension, siblings, onDone }: { type: Dimensio
             <Field label="Customer">{(id) => <PartySelect id={id} ledger="Receivables" value={form.customerId} onChange={(v) => setForm({ ...form, customerId: v })} />}</Field>
             <Field label="Start">{(id) => <Input id={id} type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />}</Field>
             <Field label="End">{(id) => <Input id={id} type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />}</Field>
+            <Field label="Kind">
+              {(id) => (
+                <Select id={id} value={form.projectKind} onChange={(e) => setForm({ ...form, projectKind: e.target.value as ProjectKind })}>
+                  <option value="Project">Project</option>
+                  <option value="Contract">Customer contract</option>
+                  <option value="WorkOrder">Work order</option>
+                </Select>
+              )}
+            </Field>
             <Field label="Contract value">{(id) => <AmountInput id={id} value={form.contractValue} onChange={(e) => setForm({ ...form, contractValue: e.target.value })} />}</Field>
+            {form.projectKind === "Contract" && (
+              <Field label="Estimated total cost" hint="Measures progress for revenue over time">
+                {(id) => <AmountInput id={id} value={form.estimatedTotalCost} onChange={(e) => setForm({ ...form, estimatedTotalCost: e.target.value })} />}
+              </Field>
+            )}
             <Field label="Project status">
               {(id) => (
                 <Select id={id} value={form.projectStatus} onChange={(e) => setForm({ ...form, projectStatus: e.target.value as ProjectStatus })}>

@@ -82,9 +82,15 @@ public sealed class CustomersController(PartyService parties, TradeReports repor
 
 [ApiController]
 [Route("api/v1/companies/{companyId:guid}/suppliers")]
-public sealed class SuppliersController(PartyService parties, TradeReports reports)
+public sealed class SuppliersController(PartyService parties, TradeReports reports, SupplierStatementService statements)
     : PartiesControllerBase(TradeLedger.Payables, parties, reports)
 {
+    /// <summary>Matches a supplier's statement against the bills, notes and payments in the books.</summary>
+    [HttpPost("{supplierId:guid}/statement-reconciliation")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<SupplierStatementReconciliation> ReconcileStatement(Guid companyId, Guid supplierId, SupplierStatementRequest request, CancellationToken ct) =>
+        statements.ReconcileAsync(companyId, supplierId, request, ct);
+
     [HttpGet("{supplierId:guid}/bank-detail-changes")]
     [Authorize(Permissions.LedgerView)]
     public async Task<IEnumerable<BankDetailChangeResponse>> BankChanges(Guid companyId, Guid supplierId, CancellationToken ct) =>

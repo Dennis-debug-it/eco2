@@ -22,6 +22,8 @@ internal sealed class DimensionConfiguration : IEntityTypeConfiguration<Dimensio
         b.Property(x => x.ManagerUserId).HasMaxLength(100);
         b.Property(x => x.ContractValue).HasPrecision(Money.StoragePrecision, Money.StorageScale);
         b.Property(x => x.ProjectStatus).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.ProjectKind).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.EstimatedTotalCost).HasPrecision(Money.StoragePrecision, Money.StorageScale);
         b.Property(x => x.Version).IsRowVersion();
         b.HasIndex(x => new { x.CompanyId, x.Type, x.Code }).IsUnique();
         b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);

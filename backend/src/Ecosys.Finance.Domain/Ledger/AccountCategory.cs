@@ -74,3 +74,18 @@ public static class AccountCategories
         return value;
     }
 }
+
+/// <summary>
+/// What an expense account's cost is made of, for job and project costing: labour, materials, transport and subcontract
+/// are direct costs of work; overhead is indirect and is spread by allocation rules.
+/// </summary>
+public enum CostType
+{
+    Labour,
+    Materials,
+    Transport,
+    Subcontract,
+    Equipment,
+    Overhead,
+    Other,
+}

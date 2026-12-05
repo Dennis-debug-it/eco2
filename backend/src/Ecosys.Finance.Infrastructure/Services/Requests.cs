@@ -31,9 +31,10 @@ public sealed record CreateAccountRequest(
     bool IsPostable = true,
     bool IsControlAccount = false,
     string? CurrencyCode = null,
-    AccountCategory? Category = null);
+    AccountCategory? Category = null,
+    CostType? CostType = null);
 
-public sealed record UpdateAccountRequest(string Name, Guid? ParentId, bool IsActive, AccountCategory? Category = null);
+public sealed record UpdateAccountRequest(string Name, Guid? ParentId, bool IsActive, AccountCategory? Category = null, CostType? CostType = null);
 
 public sealed record CreateFiscalYearRequest(string Name, DateOnly StartDate, DateOnly EndDate);
 

@@ -182,6 +182,17 @@ public sealed class MpesaController(MpesaService mpesa) : ControllerBase
         [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct) =>
         (await mpesa.ListAsync(companyId, status, from, to, ct)).Select(MpesaTransactionResponse.From);
 
+    [HttpGet("missed-callbacks")]
+    [Authorize(Permissions.CashReconcile)]
+    public Task<MissedCallbackReport> MissedCallbacks(Guid companyId, [FromQuery] Guid bankAccountId, CancellationToken ct,
+        [FromQuery] DateOnly? from = null, [FromQuery] DateOnly? to = null) =>
+        mpesa.MissedCallbacksAsync(companyId, bankAccountId, from, to, ct);
+
+    [HttpPost("missed-callbacks/{statementLineId:guid}/recover")]
+    [Authorize(Permissions.CashManage)]
+    public async Task<MpesaTransactionResponse> Recover(Guid companyId, Guid statementLineId, RecoverMpesaRequest request, CancellationToken ct) =>
+        MpesaTransactionResponse.From(await mpesa.RecoverAsync(companyId, statementLineId, request, ct));
+
     [HttpPost("transactions/{transactionId:guid}/assign")]
     [Authorize(Permissions.CashManage)]
     public async Task<MpesaTransactionResponse> Assign(Guid companyId, Guid transactionId, AssignMpesaRequest request, CancellationToken ct) =>

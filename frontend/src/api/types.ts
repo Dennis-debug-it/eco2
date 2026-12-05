@@ -62,7 +62,10 @@ export interface Account {
   isControlAccount: boolean;
   currencyCode: string | null;
   isActive: boolean;
+  costType?: CostType | null;
 }
+
+export type CostType = "Labour" | "Materials" | "Transport" | "Subcontract" | "Equipment" | "Overhead" | "Other";
 
 export interface TaxCode {
   id: Guid;

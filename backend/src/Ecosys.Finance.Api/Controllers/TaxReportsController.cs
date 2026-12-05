@@ -13,8 +13,21 @@ public sealed record CertificateRequest(string CertificateNumber);
 /// <summary>VAT return, the iTax VAT3 schedules and the withholding certificate register.</summary>
 [ApiController]
 [Route("api/v1/companies/{companyId:guid}/tax")]
-public sealed class TaxReportsController(TaxReports reports) : ControllerBase
+public sealed class TaxReportsController(TaxReports reports, TaxFiling filing) : ControllerBase
 {
+    /// <summary>Each tax account's movement against what the VAT return and withholding register declare, with other postings listed.</summary>
+    [HttpGet("reconciliation")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<TaxReconciliation> Reconciliation(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        filing.ReconcileAsync(companyId, from, to, ct);
+
+    /// <summary>The VAT3 schedules as a zip of CSV files laid out like the iTax template's sheets.</summary>
+    [HttpGet("vat-return/itax")]
+    [Authorize(Permissions.LedgerView)]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimits.Heavy)]
+    public async Task<IActionResult> Itax(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        File(await filing.Vat3FilesAsync(companyId, from, to, ct), "application/zip", $"vat3-{from:yyyyMMdd}-{to:yyyyMMdd}.zip");
+
     [HttpGet("vat-return")]
     [Authorize(Permissions.LedgerView)]
     public Task<VatReturn> VatReturn(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>

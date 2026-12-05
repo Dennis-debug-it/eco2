@@ -136,9 +136,17 @@ export function VatReturnPage() {
             </Button>
           ))}
         </div>
-        <Button variant="secondary" onClick={() => void csv(schedule)}>
-          Download iTax CSV
-        </Button>
+        <div className="flex gap-2">
+          <Link to={`/c/${companyId}/tax/reconciliation`}>
+            <Button variant="ghost">Reconcile tax accounts</Button>
+          </Link>
+          <Button variant="secondary" onClick={() => void csv(schedule)}>
+            Download schedule CSV
+          </Button>
+          <Button variant="secondary" onClick={() => void download(path("/tax/vat-return/itax"), range, "vat3.zip").catch(setError)}>
+            iTax VAT3 files (zip)
+          </Button>
+        </div>
       </div>
       <QueryState query={rows}>
         {(data) => (

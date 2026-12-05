@@ -9,6 +9,19 @@ public enum DimensionType
     Project,
 }
 
+/// <summary>What a project dimension tracks. Contracts and work orders are reported separately in profitability.</summary>
+public enum ProjectKind
+{
+    /// <summary>An internal or customer project.</summary>
+    Project,
+
+    /// <summary>A customer contract whose revenue is recognised over time (IFRS 15) from its cost to date.</summary>
+    Contract,
+
+    /// <summary>A single job, typically raised by ServiceOps or the CMMS.</summary>
+    WorkOrder,
+}
+
 public enum ProjectStatus
 {
     Planned,
@@ -39,6 +52,7 @@ public sealed class Dimension : ITenantOwned
             Code = Guard.Required(code, "Code", 30).ToUpperInvariant(),
             IsActive = true,
             ProjectStatus = type == DimensionType.Project ? Dimensions.ProjectStatus.Planned : null,
+            ProjectKind = type == DimensionType.Project ? Dimensions.ProjectKind.Project : null,
         };
         dimension.Update(name, parentId, managerUserId, true);
         return dimension;
@@ -65,6 +79,10 @@ public sealed class Dimension : ITenantOwned
     public DateOnly? EndDate { get; private set; }
     public decimal? ContractValue { get; private set; }
     public ProjectStatus? ProjectStatus { get; private set; }
+    public ProjectKind? ProjectKind { get; private set; }
+
+    /// <summary>The latest estimate of total cost to complete a contract, for the percentage of completion.</summary>
+    public decimal? EstimatedTotalCost { get; private set; }
 
     public uint Version { get; private set; }
 
@@ -77,8 +95,14 @@ public sealed class Dimension : ITenantOwned
         IsActive = isActive;
     }
 
-    public void SetProject(Guid? customerId, DateOnly? startDate, DateOnly? endDate, decimal? contractValue, ProjectStatus status)
+    public void SetProject(Guid? customerId, DateOnly? startDate, DateOnly? endDate, decimal? contractValue, ProjectStatus status,
+        ProjectKind kind = Dimensions.ProjectKind.Project, decimal? estimatedTotalCost = null)
     {
+        if (estimatedTotalCost < 0) throw new DomainException("validation", "The estimated total cost cannot be negative.");
+        if (kind == Dimensions.ProjectKind.Contract && customerId is null)
+            throw new DomainException("validation", "A contract needs a customer.");
+        ProjectKind = kind;
+        EstimatedTotalCost = estimatedTotalCost;
         if (Type != DimensionType.Project) throw new DomainException("validation", "Only a project has project details.");
         if (startDate is { } s && endDate is { } e && e < s) throw new DomainException("validation", "The project must end on or after its start.");
         if (contractValue < 0) throw new DomainException("validation", "The contract value cannot be negative.");

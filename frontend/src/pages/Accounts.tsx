@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../api/client";
 import { accountLabel, byId, useAccounts, useCompanyId, useCompanyPath } from "../api/hooks";
-import type { Account, AccountLedger, AccountType } from "../api/types";
+import type { Account, AccountLedger, AccountType, CostType } from "../api/types";
 import { Permission, useSession } from "../auth/session";
 import { ExportButtons } from "../components/Exports";
 import { Table } from "../components/Table";
@@ -67,6 +67,10 @@ export function Accounts() {
               { header: "Category", cell: ({ account }) => humanize(account.category) },
               { header: "Currency", cell: ({ account }) => account.currencyCode ?? "Any" },
               {
+                header: "Cost type",
+                cell: ({ account }) => (account.type === "Expense" && account.isPostable ? <CostTypeSelect account={account} editable={can(Permission.AccountsManage)} /> : null),
+              },
+              {
                 header: "",
                 cell: ({ account }) => (
                   <span className="flex gap-1">
@@ -80,6 +84,40 @@ export function Accounts() {
         )}
       </QueryState>
     </>
+  );
+}
+
+const costTypes: CostType[] = ["Labour", "Materials", "Transport", "Subcontract", "Equipment", "Overhead", "Other"];
+
+/** What an expense account's cost is made of, for job and project costing. Saved as soon as it changes. */
+function CostTypeSelect({ account, editable }: { account: Account; editable: boolean }) {
+  const path = useCompanyPath();
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  const save = useMutation({
+    mutationFn: (costType: string) =>
+      api.put<Account>(path(`/accounts/${account.id}`), {
+        name: account.name,
+        parentId: account.parentId,
+        isActive: account.isActive,
+        costType: costType || null,
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["accounts", companyId] }),
+  });
+  if (!editable) return <>{account.costType ?? ""}</>;
+  return (
+    <Select
+      aria-label={`Cost type of ${account.code}`}
+      className="w-36 py-0.5 text-xs"
+      value={account.costType ?? ""}
+      disabled={save.isPending}
+      onChange={(e) => save.mutate(e.target.value)}
+    >
+      <option value="">Not set</option>
+      {costTypes.map((t) => (
+        <option key={t}>{t}</option>
+      ))}
+    </Select>
   );
 }
 

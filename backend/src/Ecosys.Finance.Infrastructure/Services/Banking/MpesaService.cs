@@ -17,6 +17,17 @@ namespace Ecosys.Finance.Infrastructure.Services.Banking;
 /// code. A match becomes a customer receipt allocated to open invoices (oldest first); anything else is
 /// posted to the suspense account and waits in the review queue. Failures stay queued and are retried.
 /// </summary>
+public sealed record MissedCallback(Guid StatementLineId, DateOnly Date, string? Reference, string? Description, decimal Amount, bool MatchedInBank,
+    string? AccountReference);
+
+public sealed record UnstatedCallback(Guid TransactionId, string TransId, DateTimeOffset TransTime, decimal Amount, MpesaStatus Status);
+
+public sealed record MissedCallbackReport(Guid BankAccountId, DateOnly? StatementFrom, DateOnly? StatementTo, int StatementReceipts, int Callbacks,
+    IReadOnlyList<MissedCallback> Missed, IReadOnlyList<UnstatedCallback> NotOnStatement, decimal MissedTotal);
+
+/// <summary>The account reference defaults to the one in the statement description.</summary>
+public sealed record RecoverMpesaRequest(string? BillRefNumber = null, string? PayerName = null);
+
 public sealed class MpesaService(
     FinanceDbContext db,
     CompanyContext companies,
@@ -249,6 +260,86 @@ public sealed class MpesaService(
     private async Task<Party> CustomerAsync(Guid companyId, Guid customerId, CancellationToken ct) =>
         await db.Parties.AsNoTracking().SingleOrDefaultAsync(p => p.Id == customerId && p.CompanyId == companyId && p.Ledger == TradeLedger.Receivables, ct)
         ?? throw new NotFoundException("Customer", customerId);
+
+    /// <summary>
+    /// Compares the M-Pesa statement imported for an account with the confirmations Safaricom sent. A receipt on the
+    /// statement with no confirmation is a missed callback: the customer paid but nothing was receipted. A confirmation in
+    /// the statement's date range that is not on it is listed too, for checking.
+    /// </summary>
+    public async Task<MissedCallbackReport> MissedCallbacksAsync(Guid companyId, Guid bankAccountId, DateOnly? from, DateOnly? to, CancellationToken ct)
+    {
+        var bank = await banks.GetAsync(companyId, bankAccountId, ct);
+        if (bank.Kind != BankAccountKind.MobileMoney)
+            throw new DomainException("validation", "Choose an M-Pesa (mobile money) account.");
+        var shortCodes = await db.MpesaEndpoints.AsNoTracking().Where(e => e.CompanyId == companyId && e.BankAccountId == bankAccountId)
+            .Select(e => e.ShortCode).ToListAsync(ct);
+
+        var lines = await db.BankStatementLines.AsNoTracking()
+            .Where(l => l.CompanyId == companyId && l.BankAccountId == bankAccountId && l.Amount > 0
+                        && (from == null || l.Date >= from) && (to == null || l.Date <= to))
+            .OrderBy(l => l.Date).ToListAsync(ct);
+        if (lines.Count == 0) return new MissedCallbackReport(bankAccountId, from, to, 0, 0, [], [], 0);
+        var start = lines.Min(l => l.Date);
+        var end = lines.Max(l => l.Date);
+
+        var since = new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue), Eat).ToUniversalTime();
+        var until = new DateTimeOffset(end.AddDays(1).ToDateTime(TimeOnly.MinValue), Eat).ToUniversalTime();
+        var callbacks = await db.MpesaTransactions.AsNoTracking()
+            .Where(t => t.CompanyId == companyId && shortCodes.Contains(t.ShortCode) && t.TransTime >= since && t.TransTime < until)
+            .ToListAsync(ct);
+        var references = lines.Select(l => l.Reference?.Trim().ToUpperInvariant()).OfType<string>().ToList();
+        var known = (await db.MpesaTransactions.AsNoTracking()
+                .Where(t => t.CompanyId == companyId && references.Contains(t.TransId)).Select(t => t.TransId).ToListAsync(ct))
+            .ToHashSet();
+
+        var missed = lines.Where(l => l.Reference is not { } r || !known.Contains(r.Trim().ToUpperInvariant()))
+            .Select(l => new MissedCallback(l.Id, l.Date, l.Reference, l.Description, l.Amount, l.IsMatched, AccountReference(l.Description)))
+            .ToList();
+        var onStatement = references.ToHashSet();
+        var notOnStatement = callbacks.Where(t => !onStatement.Contains(t.TransId)).OrderBy(t => t.TransTime)
+            .Select(t => new UnstatedCallback(t.Id, t.TransId, t.TransTime, t.Amount, t.Status)).ToList();
+        return new MissedCallbackReport(bankAccountId, start, end, lines.Count, callbacks.Count, missed, notOnStatement, missed.Sum(m => m.Amount));
+    }
+
+    /// <summary>
+    /// Takes a missed payment from the statement through the same path as a confirmation: matched to a customer by its
+    /// account reference and receipted, or held in suspense for assignment. Refused when the line is already matched in the
+    /// bank reconciliation, which means it was accounted for some other way.
+    /// </summary>
+    public async Task<MpesaTransaction> RecoverAsync(Guid companyId, Guid statementLineId, RecoverMpesaRequest request, CancellationToken ct)
+    {
+        var line = await db.BankStatementLines.AsNoTracking().SingleOrDefaultAsync(l => l.Id == statementLineId && l.CompanyId == companyId, ct)
+            ?? throw new NotFoundException("Statement line", statementLineId);
+        if (line.IsMatched) throw new ConflictException("already_matched", "This statement line is already matched in the bank reconciliation.");
+        if (line.Amount <= 0) throw new DomainException("validation", "Only money received can be recovered as an M-Pesa payment.");
+        var transId = line.Reference?.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(transId)) throw new DomainException("validation", "The statement line has no M-Pesa receipt number.");
+        if (await db.MpesaTransactions.AnyAsync(t => t.CompanyId == companyId && t.TransId == transId, ct))
+            throw new ConflictException("already_received", $"M-Pesa receipt {transId} is already recorded.");
+        var endpoint = await db.MpesaEndpoints.AsNoTracking()
+            .Where(e => e.CompanyId == companyId && e.BankAccountId == line.BankAccountId)
+            .OrderByDescending(e => e.IsActive).ThenByDescending(e => e.CreatedAt).FirstOrDefaultAsync(ct)
+            ?? throw new DomainException("no_endpoint", "Register the M-Pesa short code for this account first.");
+
+        var billRef = string.IsNullOrWhiteSpace(request.BillRefNumber) ? AccountReference(line.Description) : request.BillRefNumber.Trim();
+        var raw = System.Text.Json.JsonSerializer.Serialize(new { recoveredFrom = line.Id, line.Date, line.Reference, line.Description, line.Amount, by = user.UserId });
+        var transaction = MpesaTransaction.Receive(endpoint, transId, "Recovered", new DateTimeOffset(line.Date.ToDateTime(TimeOnly.MinValue), Eat).ToUniversalTime(),
+            line.Amount, billRef, null, request.PayerName, raw, clock.GetUtcNow());
+        db.MpesaTransactions.Add(transaction);
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("M-Pesa receipt {TransId} recovered from the statement by {User}", transId, user.UserId);
+        await TryProcessAsync(transaction.Id, ct);
+        return await db.MpesaTransactions.AsNoTracking().SingleAsync(t => t.Id == transaction.Id, ct);
+    }
+
+    /// <summary>The account number the payer typed, from a statement description such as "Pay Bill from 2547... - JANE Acc. INV-0042".</summary>
+    private static string? AccountReference(string? description)
+    {
+        if (description is null) return null;
+        var match = System.Text.RegularExpressions.Regex.Match(description, @"\bAcc(?:ount)?\.?\s*(?:No\.?)?\s*[:#]?\s*([A-Za-z0-9\-/]+)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(100));
+        return match.Success ? match.Groups[1].Value : null;
+    }
 
     private Task<MpesaTransaction?> FindAsync(MpesaEndpoint endpoint, string transId, CancellationToken ct) =>
         db.MpesaTransactions.AsNoTracking().SingleOrDefaultAsync(t => t.ShortCode == endpoint.ShortCode && t.TransId == transId, ct);

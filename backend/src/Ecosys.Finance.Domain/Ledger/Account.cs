@@ -59,6 +59,16 @@ public sealed class Account : ITenantOwned
 
     public bool IsActive { get; private set; }
 
+    /// <summary>For expense accounts only: the cost type job and project costing reports it under.</summary>
+    public CostType? CostType { get; private set; }
+
+    public void SetCostType(CostType? costType)
+    {
+        if (costType is not null && Type != AccountType.Expense)
+            throw new DomainException("validation", "Only an expense account has a cost type.");
+        CostType = costType;
+    }
+
     public void Rename(string name) => Name = Guard.Required(name, "Account name", 200);
 
     public void SetCategory(AccountCategory? category) => Category = AccountCategories.Validate(Type, category);

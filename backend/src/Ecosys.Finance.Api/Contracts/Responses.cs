@@ -51,10 +51,10 @@ public sealed record ExchangeRateResponse(Guid Id, string FromCurrency, string T
 
 public sealed record AccountResponse(
     Guid Id, string Code, string Name, AccountType Type, AccountCategory Category, Guid? ParentId,
-    bool IsPostable, bool IsControlAccount, string? CurrencyCode, bool IsActive)
+    bool IsPostable, bool IsControlAccount, string? CurrencyCode, bool IsActive, CostType? CostType = null)
 {
     public static AccountResponse From(Account a) =>
-        new(a.Id, a.Code, a.Name, a.Type, a.Category, a.ParentId, a.IsPostable, a.IsControlAccount, a.CurrencyCode, a.IsActive);
+        new(a.Id, a.Code, a.Name, a.Type, a.Category, a.ParentId, a.IsPostable, a.IsControlAccount, a.CurrencyCode, a.IsActive, a.CostType);
 }
 
 public sealed record PeriodResponse(Guid Id, int Number, string Name, DateOnly StartDate, DateOnly EndDate, PeriodStatus Status)

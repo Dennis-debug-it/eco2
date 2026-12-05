@@ -12,10 +12,11 @@ namespace Ecosys.Finance.Api.Controllers;
 
 public sealed record DimensionResponse(
     Guid Id, DimensionType Type, string Code, string Name, Guid? ParentId, string? ManagerUserId, bool IsActive,
-    Guid? CustomerId, DateOnly? StartDate, DateOnly? EndDate, decimal? ContractValue, ProjectStatus? ProjectStatus)
+    Guid? CustomerId, DateOnly? StartDate, DateOnly? EndDate, decimal? ContractValue, ProjectStatus? ProjectStatus,
+    ProjectKind? ProjectKind = null, decimal? EstimatedTotalCost = null)
 {
     public static DimensionResponse From(Dimension d) => new(d.Id, d.Type, d.Code, d.Name, d.ParentId, d.ManagerUserId, d.IsActive,
-        d.CustomerId, d.StartDate, d.EndDate, d.ContractValue, d.ProjectStatus);
+        d.CustomerId, d.StartDate, d.EndDate, d.ContractValue, d.ProjectStatus, d.ProjectKind, d.EstimatedTotalCost);
 }
 
 public sealed record DimensionRuleResponse(Guid AccountId, DimensionType Type);
@@ -211,4 +212,33 @@ public sealed class PlanningReportsController(PlanningReports reports) : Control
     public Task<ProjectProfitability> ProjectProfitability(Guid companyId, [FromQuery] DateOnly to, CancellationToken ct, [FromQuery] DateOnly? from = null,
         [FromQuery] Guid? projectId = null) =>
         reports.ProjectProfitabilityAsync(companyId, from, to, projectId, ct);
+}
+
+/// <summary>Job and project costing: profitability by customer, contract, work order, site and dimension; cost centres; contract WIP.</summary>
+[RequiresEdition(Edition.Professional)]
+[ApiController]
+[Route("api/v1/companies/{companyId:guid}/reports")]
+public sealed class CostingReportsController(CostingReports reports) : ControllerBase
+{
+    [HttpGet("profitability")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<Profitability> Profitability(Guid companyId, [FromQuery] ProfitabilityBy by, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        reports.ProfitabilityAsync(companyId, by, from, to, ct);
+
+    [HttpGet("cost-centre-performance")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<CostCentrePerformance> CostCentrePerformance(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct,
+        [FromQuery] Guid? budgetId = null) =>
+        reports.CostCentrePerformanceAsync(companyId, from, to, budgetId, ct);
+
+    [HttpGet("contract-wip")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<ContractWip> ContractWip(Guid companyId, [FromQuery] DateOnly asOf, CancellationToken ct) =>
+        reports.ContractWipAsync(companyId, asOf, ct);
+
+    /// <summary>Drafts the revenue adjustment journal; it reverses the next day and needs approval like any manual journal.</summary>
+    [HttpPost("contract-wip/journal")]
+    [Authorize(Permissions.JournalsCreate)]
+    public async Task<ActionResult<Contracts.JournalResponse>> ContractWipJournal(Guid companyId, ContractWipJournalRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, Contracts.JournalResponse.From(await reports.DraftContractWipJournalAsync(companyId, request, ct)));
 }

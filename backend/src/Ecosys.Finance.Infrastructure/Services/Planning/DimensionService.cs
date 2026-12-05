@@ -10,7 +10,8 @@ public sealed record DimensionRequest(DimensionType Type, string Code, string Na
 
 public sealed record DimensionUpdateRequest(string Name, Guid? ParentId, string? ManagerUserId, bool IsActive);
 
-public sealed record ProjectDetailsRequest(Guid? CustomerId, DateOnly? StartDate, DateOnly? EndDate, decimal? ContractValue, ProjectStatus Status);
+public sealed record ProjectDetailsRequest(Guid? CustomerId, DateOnly? StartDate, DateOnly? EndDate, decimal? ContractValue, ProjectStatus Status,
+    ProjectKind Kind = ProjectKind.Project, decimal? EstimatedTotalCost = null);
 
 public sealed record DimensionRulesRequest(Guid AccountId, IReadOnlyList<DimensionType> Required);
 
@@ -58,7 +59,7 @@ public sealed class DimensionService(FinanceDbContext db, CompanyContext compani
         if (request.CustomerId is { } customer
             && !await db.Parties.AnyAsync(p => p.Id == customer && p.CompanyId == companyId && p.Ledger == TradeLedger.Receivables, ct))
             throw new NotFoundException("Customer", customer);
-        dimension.SetProject(request.CustomerId, request.StartDate, request.EndDate, request.ContractValue, request.Status);
+        dimension.SetProject(request.CustomerId, request.StartDate, request.EndDate, request.ContractValue, request.Status, request.Kind, request.EstimatedTotalCost);
         await db.SaveChangesAsync(ct);
         return dimension;
     }
