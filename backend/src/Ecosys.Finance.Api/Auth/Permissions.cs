@@ -22,9 +22,25 @@ public static class Permissions
     public const string TaxManage = "finance.tax.manage";
     public const string YearEndClose = "finance.yearend.close";
 
+    /// <summary>Customers, sales invoices and credit notes, receipts and allocations.</summary>
+    public const string ReceivablesManage = "finance.receivables.manage";
+
+    /// <summary>Post a sales invoice that takes a customer over their credit limit.</summary>
+    public const string ReceivablesCreditOverride = "finance.receivables.credit-override";
+
+    /// <summary>Suppliers, and preparing bills, credit notes and payments.</summary>
+    public const string PayablesManage = "finance.payables.manage";
+
+    /// <summary>Approve and post supplier documents and payments, and supplier bank detail changes.</summary>
+    public const string PayablesApprove = "finance.payables.approve";
+
     public static readonly IReadOnlyList<string> Every =
     [
         SetupManage, AccountsManage, PeriodsClose, PeriodsReopen, JournalsCreate,
         JournalsApprove, JournalsReverse, PostingsSystem, LedgerView, AuditView, TaxManage, YearEndClose,
+        ReceivablesManage, ReceivablesCreditOverride, PayablesManage, PayablesApprove,
     ];
+
+    public static bool Has(System.Security.Claims.ClaimsPrincipal user, string permission) =>
+        user.HasClaim(ClaimType, permission) || user.HasClaim(ClaimType, All);
 }

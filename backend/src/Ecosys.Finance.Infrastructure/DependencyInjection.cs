@@ -33,6 +33,11 @@ public static class DependencyInjection
         services.AddScoped<LedgerReports>();
         services.AddScoped<FinancialStatements>();
         services.AddScoped<YearEndService>();
+        services.AddScoped<Services.Trade.PartyService>();
+        services.AddScoped<Services.Trade.AllocationService>();
+        services.AddScoped<Services.Trade.TradeDocumentService>();
+        services.AddScoped<Services.Trade.SettlementService>();
+        services.AddScoped<TradeReports>();
         return services;
     }
 

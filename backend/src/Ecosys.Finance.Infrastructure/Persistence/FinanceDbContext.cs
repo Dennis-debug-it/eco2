@@ -33,6 +33,14 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<Domain.Tax.TaxCode> TaxCodes => Set<Domain.Tax.TaxCode>();
     public DbSet<Domain.Tax.TaxRate> TaxRates => Set<Domain.Tax.TaxRate>();
     public DbSet<Domain.Approvals.ApprovalLimit> ApprovalLimits => Set<Domain.Approvals.ApprovalLimit>();
+    public DbSet<Domain.Trade.Party> Parties => Set<Domain.Trade.Party>();
+    public DbSet<Domain.Trade.BankDetailChange> BankDetailChanges => Set<Domain.Trade.BankDetailChange>();
+    public DbSet<Domain.Trade.TradeDocument> TradeDocuments => Set<Domain.Trade.TradeDocument>();
+    public DbSet<Domain.Trade.TradeDocumentLine> TradeDocumentLines => Set<Domain.Trade.TradeDocumentLine>();
+    public DbSet<Domain.Trade.Settlement> Settlements => Set<Domain.Trade.Settlement>();
+    public DbSet<Domain.Trade.SettlementWithholding> SettlementWithholdings => Set<Domain.Trade.SettlementWithholding>();
+    public DbSet<Domain.Trade.SettlementLine> SettlementLines => Set<Domain.Trade.SettlementLine>();
+    public DbSet<Domain.Trade.Allocation> Allocations => Set<Domain.Trade.Allocation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

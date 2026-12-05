@@ -68,6 +68,10 @@ public sealed class JournalLineResolver(FinanceDbContext db)
         }
     }
 
+    /// <summary>The rate to base currency for a document: 1 for base currency, else the latest stored rate on or before the date.</summary>
+    public Task<decimal> ExchangeRateAsync(Company company, string currency, DateOnly date, CancellationToken ct) =>
+        currency == company.BaseCurrency ? Task.FromResult(1m) : RateAsync(company, currency, date, [], ct);
+
     /// <summary>The latest stored rate on or before the entry date.</summary>
     private async Task<decimal> RateAsync(Company company, string currency, DateOnly date, Dictionary<string, decimal> cache, CancellationToken ct)
     {

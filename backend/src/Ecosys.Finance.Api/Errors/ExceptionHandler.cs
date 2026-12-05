@@ -21,6 +21,9 @@ public sealed class ExceptionHandler(IProblemDetailsService problems, ILogger<Ex
             // Raised by the database integrity triggers (posted journals and audit entries are immutable).
             DbUpdateException { InnerException: PostgresException { SqlState: "P0001" } pg } =>
                 (StatusCodes.Status409Conflict, "integrity", "Ledger integrity", pg.MessageText),
+            // A concurrent request created the same record first (a document posted twice, a duplicate code).
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } =>
+                (StatusCodes.Status409Conflict, "duplicate", "Conflict", "The record already exists, or was just created by a concurrent request."),
             _ => (0, "", "", ""),
         };
         if (status == 0) return false;

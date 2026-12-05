@@ -1071,6 +1071,904 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                     b.ToTable("tax_rates", (string)null);
                 });
 
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.Allocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<decimal>("ExchangeDifference")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("exchange_difference");
+
+                    b.Property<Guid?>("ExchangeJournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exchange_journal_id");
+
+                    b.Property<string>("Ledger")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("ledger");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reversed_at");
+
+                    b.Property<string>("ReversedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reversed_by");
+
+                    b.Property<DateOnly?>("ReversedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("reversed_date");
+
+                    b.Property<decimal>("SourceBase")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("source_base");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source_type");
+
+                    b.Property<decimal>("TargetBase")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("target_base");
+
+                    b.Property<Guid>("TargetDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_document_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_allocations");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_allocations_company_id");
+
+                    b.HasIndex("ExchangeJournalId")
+                        .HasDatabaseName("ix_allocations_exchange_journal_id");
+
+                    b.HasIndex("PartyId")
+                        .HasDatabaseName("ix_allocations_party_id");
+
+                    b.HasIndex("TargetDocumentId")
+                        .HasDatabaseName("ix_allocations_target_document_id");
+
+                    b.HasIndex("TenantId", "SourceId")
+                        .HasDatabaseName("ix_allocations_tenant_id_source_id");
+
+                    b.HasIndex("TenantId", "TargetDocumentId")
+                        .HasDatabaseName("ix_allocations_tenant_id_target_document_id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Ledger", "PartyId")
+                        .HasDatabaseName("ix_allocations_tenant_id_company_id_ledger_party_id");
+
+                    b.ToTable("allocations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_allocations_positive", "amount > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.BankDetailChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("approved_by");
+
+                    b.Property<string>("BankAccountName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("bank_account_name");
+
+                    b.Property<string>("BankAccountNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("bank_account_number");
+
+                    b.Property<string>("BankBranchCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("bank_branch_code");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("bank_name");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("requested_by");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bank_detail_changes");
+
+                    b.HasIndex("PartyId")
+                        .HasDatabaseName("ix_bank_detail_changes_party_id");
+
+                    b.HasIndex("TenantId", "PartyId")
+                        .HasDatabaseName("ix_bank_detail_changes_tenant_id_party_id");
+
+                    b.ToTable("bank_detail_changes", (string)null);
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.Party", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("address");
+
+                    b.Property<string>("BankAccountName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("bank_account_name");
+
+                    b.Property<string>("BankAccountNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("bank_account_number");
+
+                    b.Property<string>("BankBranchCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("bank_branch_code");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("bank_name");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid>("ControlAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("control_account_id");
+
+                    b.Property<decimal?>("CreditLimit")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("credit_limit");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency_code")
+                        .IsFixedLength();
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("external_id");
+
+                    b.Property<string>("ExternalSystem")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("external_system");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Ledger")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("ledger");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("PaymentTermsDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("payment_terms_days");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("TaxPin")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tax_pin");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("WithholdingIncomeTaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("withholding_income_tax_code_id");
+
+                    b.Property<Guid?>("WithholdingVatTaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("withholding_vat_tax_code_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_parties");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_parties_company_id");
+
+                    b.HasIndex("ControlAccountId")
+                        .HasDatabaseName("ix_parties_control_account_id");
+
+                    b.HasIndex("CurrencyCode")
+                        .HasDatabaseName("ix_parties_currency_code");
+
+                    b.HasIndex("WithholdingIncomeTaxCodeId")
+                        .HasDatabaseName("ix_parties_withholding_income_tax_code_id");
+
+                    b.HasIndex("WithholdingVatTaxCodeId")
+                        .HasDatabaseName("ix_parties_withholding_vat_tax_code_id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Ledger", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_parties_tenant_id_company_id_ledger_code");
+
+                    b.HasIndex("TenantId", "CompanyId", "Ledger", "ExternalSystem", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_parties_tenant_id_company_id_ledger_external_system_externa")
+                        .HasFilter("external_system IS NOT NULL");
+
+                    b.ToTable("parties", (string)null);
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.Settlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AllocatedAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("allocated_amount");
+
+                    b.Property<decimal>("AllocatedBase")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("allocated_base");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bank_account_id");
+
+                    b.Property<decimal>("BaseTotal")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("base_total");
+
+                    b.Property<decimal>("CashAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("cash_amount");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid?>("ControlAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("control_account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency_code")
+                        .IsFixedLength();
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal>("ExchangeRate")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)")
+                        .HasColumnName("exchange_rate");
+
+                    b.Property<Guid?>("JournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_id");
+
+                    b.Property<string>("Ledger")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("ledger");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("method");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<DateTimeOffset?>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<string>("PostedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("posted_by");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<string>("SubmittedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateOnly?>("VoidDate")
+                        .HasColumnType("date")
+                        .HasColumnName("void_date");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("void_reason");
+
+                    b.Property<DateTimeOffset?>("VoidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("voided_at");
+
+                    b.Property<string>("VoidedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("voided_by");
+
+                    b.Property<decimal>("WithholdingAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("withholding_amount");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settlements");
+
+                    b.HasIndex("BankAccountId")
+                        .HasDatabaseName("ix_settlements_bank_account_id");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_settlements_company_id");
+
+                    b.HasIndex("ControlAccountId")
+                        .HasDatabaseName("ix_settlements_control_account_id");
+
+                    b.HasIndex("CurrencyCode")
+                        .HasDatabaseName("ix_settlements_currency_code");
+
+                    b.HasIndex("JournalId")
+                        .HasDatabaseName("ix_settlements_journal_id");
+
+                    b.HasIndex("PartyId")
+                        .HasDatabaseName("ix_settlements_party_id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_settlements_tenant_id_company_id_number")
+                        .HasFilter("number IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CompanyId", "Ledger", "PartyId", "Status")
+                        .HasDatabaseName("ix_settlements_tenant_id_company_id_ledger_party_id_status");
+
+                    b.ToTable("settlements", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_settlements_allocation", "allocated_amount >= 0 AND allocated_amount <= cash_amount + withholding_amount");
+
+                            t.HasCheckConstraint("ck_settlements_posted_complete", "status NOT IN ('Posted', 'Voided') OR (number IS NOT NULL AND journal_id IS NOT NULL AND control_account_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.SettlementLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_number");
+
+                    b.Property<Guid>("SettlementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("settlement_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settlement_lines");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_settlement_lines_document_id");
+
+                    b.HasIndex("SettlementId", "LineNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_settlement_lines_settlement_id_line_number");
+
+                    b.ToTable("settlement_lines", (string)null);
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.SettlementWithholding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("CertificateNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("certificate_number");
+
+                    b.Property<Guid>("SettlementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("settlement_id");
+
+                    b.Property<Guid>("TaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tax_code_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settlement_withholdings");
+
+                    b.HasIndex("TaxCodeId")
+                        .HasDatabaseName("ix_settlement_withholdings_tax_code_id");
+
+                    b.HasIndex("SettlementId", "TaxCodeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_settlement_withholdings_settlement_id_tax_code_id");
+
+                    b.ToTable("settlement_withholdings", (string)null);
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.TradeDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AllocatedAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("allocated_amount");
+
+                    b.Property<decimal>("AllocatedBase")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("allocated_base");
+
+                    b.Property<decimal>("BaseTotal")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("base_total");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid?>("ControlAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("control_account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency_code")
+                        .IsFixedLength();
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<decimal>("ExchangeRate")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)")
+                        .HasColumnName("exchange_rate");
+
+                    b.Property<Guid?>("JournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Ledger")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("ledger");
+
+                    b.Property<decimal>("NetAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("net_amount");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid?>("OriginalDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("original_document_id");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<DateTimeOffset?>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<string>("PostedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("posted_by");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<string>("SubmittedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("total");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateOnly?>("VoidDate")
+                        .HasColumnType("date")
+                        .HasColumnName("void_date");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("void_reason");
+
+                    b.Property<DateTimeOffset?>("VoidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("voided_at");
+
+                    b.Property<string>("VoidedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("voided_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trade_documents");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_trade_documents_company_id");
+
+                    b.HasIndex("ControlAccountId")
+                        .HasDatabaseName("ix_trade_documents_control_account_id");
+
+                    b.HasIndex("CurrencyCode")
+                        .HasDatabaseName("ix_trade_documents_currency_code");
+
+                    b.HasIndex("JournalId")
+                        .HasDatabaseName("ix_trade_documents_journal_id");
+
+                    b.HasIndex("OriginalDocumentId")
+                        .HasDatabaseName("ix_trade_documents_original_document_id");
+
+                    b.HasIndex("PartyId")
+                        .HasDatabaseName("ix_trade_documents_party_id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_trade_documents_tenant_id_company_id_number")
+                        .HasFilter("number IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CompanyId", "Ledger", "PartyId", "Status")
+                        .HasDatabaseName("ix_trade_documents_tenant_id_company_id_ledger_party_id_status");
+
+                    b.HasIndex("TenantId", "CompanyId", "Ledger", "Status", "DueDate")
+                        .HasDatabaseName("ix_trade_documents_tenant_id_company_id_ledger_status_due_date");
+
+                    b.ToTable("trade_documents", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_trade_documents_allocation", "allocated_amount >= 0 AND allocated_amount <= total");
+
+                            t.HasCheckConstraint("ck_trade_documents_posted_complete", "status NOT IN ('Posted', 'Voided') OR (number IS NOT NULL AND journal_id IS NOT NULL AND control_account_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.TradeDocumentLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal>("DiscountPercent")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("discount_percent");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_number");
+
+                    b.Property<decimal>("NetAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("net_amount");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<Guid?>("TaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tax_code_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("unit_price");
+
+                    b.Property<Guid?>("WithholdingTaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("withholding_tax_code_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trade_document_lines");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_trade_document_lines_account_id");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_trade_document_lines_branch_id");
+
+                    b.HasIndex("TaxCodeId")
+                        .HasDatabaseName("ix_trade_document_lines_tax_code_id");
+
+                    b.HasIndex("WithholdingTaxCodeId")
+                        .HasDatabaseName("ix_trade_document_lines_withholding_tax_code_id");
+
+                    b.HasIndex("DocumentId", "LineNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_trade_document_lines_document_id_line_number");
+
+                    b.ToTable("trade_document_lines", (string)null);
+                });
+
             modelBuilder.Entity("Ecosys.Finance.Domain.Approvals.ApprovalLimit", b =>
                 {
                     b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
@@ -1319,6 +2217,236 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_tax_rates_tax_codes_tax_code_id");
                 });
 
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.Allocation", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_allocations_companies_company_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Journals.JournalEntry", null)
+                        .WithMany()
+                        .HasForeignKey("ExchangeJournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_allocations_journal_entries_exchange_journal_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Trade.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_allocations_parties_party_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Trade.TradeDocument", null)
+                        .WithMany()
+                        .HasForeignKey("TargetDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_allocations_trade_documents_target_document_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.BankDetailChange", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Trade.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_detail_changes_parties_party_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.Party", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_parties_companies_company_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ControlAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_parties_accounts_control_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Currency", null)
+                        .WithMany()
+                        .HasForeignKey("CurrencyCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_parties_currencies_currency_code");
+
+                    b.HasOne("Ecosys.Finance.Domain.Tax.TaxCode", null)
+                        .WithMany()
+                        .HasForeignKey("WithholdingIncomeTaxCodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_parties_tax_codes_withholding_income_tax_code_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Tax.TaxCode", null)
+                        .WithMany()
+                        .HasForeignKey("WithholdingVatTaxCodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_parties_tax_codes_withholding_vat_tax_code_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.Settlement", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlements_accounts_bank_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlements_companies_company_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ControlAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_settlements_accounts_control_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Currency", null)
+                        .WithMany()
+                        .HasForeignKey("CurrencyCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlements_currencies_currency_code");
+
+                    b.HasOne("Ecosys.Finance.Domain.Journals.JournalEntry", null)
+                        .WithMany()
+                        .HasForeignKey("JournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_settlements_journal_entries_journal_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Trade.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlements_parties_party_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.SettlementLine", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Trade.TradeDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlement_lines_trade_documents_document_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Trade.Settlement", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("SettlementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlement_lines_settlements_settlement_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.SettlementWithholding", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Trade.Settlement", null)
+                        .WithMany("Withholdings")
+                        .HasForeignKey("SettlementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlement_withholdings_settlements_settlement_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Tax.TaxCode", null)
+                        .WithMany()
+                        .HasForeignKey("TaxCodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlement_withholdings_tax_codes_tax_code_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.TradeDocument", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_documents_companies_company_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ControlAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trade_documents_accounts_control_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Currency", null)
+                        .WithMany()
+                        .HasForeignKey("CurrencyCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_documents_currencies_currency_code");
+
+                    b.HasOne("Ecosys.Finance.Domain.Journals.JournalEntry", null)
+                        .WithMany()
+                        .HasForeignKey("JournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trade_documents_journal_entries_journal_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Trade.TradeDocument", null)
+                        .WithMany()
+                        .HasForeignKey("OriginalDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trade_documents_trade_documents_original_document_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Trade.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_documents_parties_party_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.TradeDocumentLine", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_document_lines_accounts_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trade_document_lines_branches_branch_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Trade.TradeDocument", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_document_lines_trade_documents_document_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Tax.TaxCode", null)
+                        .WithMany()
+                        .HasForeignKey("TaxCodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trade_document_lines_tax_codes_tax_code_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Tax.TaxCode", null)
+                        .WithMany()
+                        .HasForeignKey("WithholdingTaxCodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trade_document_lines_tax_codes_withholding_tax_code_id");
+                });
+
             modelBuilder.Entity("Ecosys.Finance.Domain.Journals.JournalEntry", b =>
                 {
                     b.Navigation("Lines");
@@ -1332,6 +2460,18 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Ecosys.Finance.Domain.Tax.TaxCode", b =>
                 {
                     b.Navigation("Rates");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.Settlement", b =>
+                {
+                    b.Navigation("Lines");
+
+                    b.Navigation("Withholdings");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Trade.TradeDocument", b =>
+                {
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }

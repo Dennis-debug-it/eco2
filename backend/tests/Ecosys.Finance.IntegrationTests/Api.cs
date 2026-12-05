@@ -27,6 +27,9 @@ public static class Api
     public static Task<T> Post<T>(this HttpClient client, string url, object? body, HttpStatusCode expected = HttpStatusCode.OK) =>
         client.Send<T>(HttpMethod.Post, url, body, expected);
 
+    public static Task<System.Text.Json.JsonElement> Put(this HttpClient client, string url, object? body, HttpStatusCode expected = HttpStatusCode.OK) =>
+        client.Send<System.Text.Json.JsonElement>(HttpMethod.Put, url, body, expected);
+
     /// <summary>Sends a request expected to fail and returns the problem "code".</summary>
     public static async Task<string> Fails(this HttpClient client, HttpMethod method, string url, object? body, HttpStatusCode expected)
     {
