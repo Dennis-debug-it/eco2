@@ -74,6 +74,25 @@ function toError(status: number, data: unknown): ApiError {
   return new ApiError(status, String(status), typeof data === "string" && data ? data : `The request failed (${status}).`);
 }
 
+/** Fetches a file with the session's token and saves it under the name the server gives. */
+export async function download(path: string, query?: Query, fallbackName = "download"): Promise<void> {
+  const token = sessionStorage.getItem(TOKEN_KEY);
+  const response = await fetch(withQuery(path, query), { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!response.ok) {
+    const text = await response.text();
+    throw toError(response.status, text ? safeJson(text) : undefined);
+  }
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(disposition);
+  const name = match ? decodeURIComponent(match[1] ?? match[2] ?? fallbackName) : fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export const api = {
   get: <T>(path: string, query?: Query) => request<T>("GET", path, undefined, query),
   post: <T>(path: string, body?: unknown, query?: Query) => request<T>("POST", path, body ?? {}, query),

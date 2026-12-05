@@ -5,6 +5,7 @@ import { accountLabel, byId, useAccounts, useAction, useCompanyId, useCompanyPat
 import type { Paged, PaymentMethod, Settlement, TradeDocument, TradeLedger } from "../api/types";
 import { Permission, useSession } from "../auth/session";
 import { AccountSelect, PartySelect } from "../components/pickers";
+import { Attachments } from "../components/Attachments";
 import { Table } from "../components/Table";
 import { AmountInput, Button, Card, ErrorMessage, Field, Input, PageHeader, QueryState, Select, StatusBadge } from "../components/ui";
 import { date, humanize, money, parseAmount, sum, today } from "../lib/format";
@@ -355,6 +356,9 @@ export function SettlementDetail({ ledger }: { ledger: TradeLedger }) {
               />
             )}
           </QueryState>
+          <div className="mt-6">
+            <Attachments entityType="settlements" entityId={s.id} />
+          </div>
         </>
       )}
     </QueryState>

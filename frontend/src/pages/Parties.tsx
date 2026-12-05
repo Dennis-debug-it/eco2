@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { useAction, useCompany, useCompanyId, useCompanyPath, useCompanyQuery, useParties } from "../api/hooks";
 import type { Party, PartyStatement, TradeLedger } from "../api/types";
 import { Permission, useSession } from "../auth/session";
+import { Attachments } from "../components/Attachments";
 import { TaxSelect } from "../components/pickers";
 import { Table } from "../components/Table";
 import { AmountInput, Badge, Button, Card, ErrorMessage, Field, Input, PageHeader, QueryState } from "../components/ui";
@@ -124,6 +125,9 @@ export function PartyDetail({ ledger }: { ledger: TradeLedger }) {
   const [range, setRange] = useState({ from: startOfYear(today()), to: today() });
   const party = useCompanyQuery<Party>("party", `/${partyResource(ledger)}/${partyId}`);
   const statement = useCompanyQuery<PartyStatement>("statement", `/${partyResource(ledger)}/${partyId}/statement`, range);
+  const path = useCompanyPath();
+  const { can } = useSession();
+  const email = useAction(() => api.post<{ to: string }>(path(`/customers/${partyId}/send-statement`), { from: range.from, to: range.to, email: null }));
 
   return (
     <QueryState query={party}>
@@ -138,6 +142,11 @@ export function PartyDetail({ ledger }: { ledger: TradeLedger }) {
                 <Button variant="secondary" onClick={() => window.print()}>
                   Print statement
                 </Button>
+                {ledger === "Receivables" && can(Permission.ReceivablesManage) && (
+                  <Button variant="secondary" busy={email.isPending} onClick={() => email.mutate()}>
+                    Email statement
+                  </Button>
+                )}
               </div>
             }
           />
@@ -148,6 +157,8 @@ export function PartyDetail({ ledger }: { ledger: TradeLedger }) {
             <Info label="Email" value={p.email} />
             {ledger === "Receivables" ? <Info label="Credit limit" value={moneyOrBlank(p.creditLimit)} /> : <Info label="Bank" value={p.bankName ? `${p.bankName} ${p.bankAccountNumber ?? ""}` : null} />}
           </dl>
+          <ErrorMessage error={email.error} />
+          {email.data && <p className="mb-3 text-sm text-emerald-700">Statement queued for {email.data.to}.</p>}
           <h2 className="mb-2 text-sm font-semibold">Statement</h2>
           <QueryState query={statement}>
             {(s) => (
@@ -172,6 +183,9 @@ export function PartyDetail({ ledger }: { ledger: TradeLedger }) {
               />
             )}
           </QueryState>
+          <div className="mt-6">
+            <Attachments entityType="parties" entityId={p.id} title="Documents on file" />
+          </div>
         </>
       )}
     </QueryState>

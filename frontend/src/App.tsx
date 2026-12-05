@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ComponentType } from "react";
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, type RouteObject } from "react-router";
 import { ApiError } from "./api/client";
 import { SessionProvider, useSession } from "./auth/session";
@@ -16,6 +17,34 @@ import { Etims, Imports, Periods } from "./pages/Setup";
 import { AuthCallback } from "./pages/AuthCallback";
 import { SignIn } from "./pages/SignIn";
 import { documentTypes } from "./pages/trade";
+
+/** A route whose screen loads on first visit, keeping the initial bundle small. */
+function lazyPage<M extends Record<string, unknown>>(load: () => Promise<M>, name: keyof M & string): Pick<RouteObject, "lazy"> {
+  return { lazy: async () => ({ Component: (await load())[name] as ComponentType }) };
+}
+
+const periodEnd = () => import("./pages/PeriodEnd");
+const tax = () => import("./pages/Tax");
+const messaging = () => import("./pages/Messaging");
+const delegations = () => import("./pages/Delegations");
+
+const essentialsRoutes: RouteObject[] = [
+  { path: "recurring-journals", ...lazyPage(periodEnd, "RecurringJournals") },
+  { path: "recurring-journals/new", ...lazyPage(periodEnd, "RecurringJournalForm") },
+  { path: "recurring-journals/:id", ...lazyPage(periodEnd, "RecurringJournalDetail") },
+  { path: "recurring-journals/:id/edit", ...lazyPage(periodEnd, "RecurringJournalForm") },
+  { path: "revaluation", ...lazyPage(periodEnd, "Revaluation") },
+  { path: "reports/cash-flow", ...lazyPage(tax, "CashFlowPage") },
+  { path: "tax/vat-return", ...lazyPage(tax, "VatReturnPage") },
+  { path: "tax/withholdings", ...lazyPage(tax, "WithholdingsPage") },
+  { path: "recurring-invoices", ...lazyPage(messaging, "RecurringInvoices") },
+  { path: "recurring-invoices/new", ...lazyPage(messaging, "RecurringInvoiceForm") },
+  { path: "recurring-invoices/:id", ...lazyPage(messaging, "RecurringInvoiceDetail") },
+  { path: "recurring-invoices/:id/edit", ...lazyPage(messaging, "RecurringInvoiceForm") },
+  { path: "reminders", ...lazyPage(messaging, "Reminders") },
+  { path: "emails", ...lazyPage(messaging, "Emails") },
+  { path: "delegations", ...lazyPage(delegations, "Delegations") },
+];
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -76,6 +105,7 @@ export const routes: RouteObject[] = [
           { path: "etims", element: <Etims /> },
           { path: "periods", element: <Periods /> },
           { path: "imports", element: <Imports /> },
+          ...essentialsRoutes,
         ],
       },
       { path: "*", element: <Navigate to="/" replace /> },

@@ -4,6 +4,8 @@ import { api } from "../api/client";
 import { accountLabel, byId, useAccounts, useAction, useCompanyId, useCompanyPath, useCompanyQuery, useParties, useTaxCodes } from "../api/hooks";
 import type { Paged, TaxCode, TradeDocument, TradeDocumentRequest } from "../api/types";
 import { Permission, useSession } from "../auth/session";
+import { Attachments } from "../components/Attachments";
+import { type LineDimensions, LineDimensionPickers, useDimensionsEnabled } from "../components/Dimensions";
 import { LinesEditor } from "../components/LinesEditor";
 import { AccountSelect, PartySelect, TaxSelect } from "../components/pickers";
 import { Table } from "../components/Table";
@@ -88,7 +90,7 @@ export function Documents({ type }: { type: DocumentType }) {
   );
 }
 
-interface DraftLine {
+export interface DraftLine extends LineDimensions {
   accountId: string;
   description: string;
   quantity: string;
@@ -97,7 +99,7 @@ interface DraftLine {
   taxCodeId: string;
 }
 
-const blankLine = (): DraftLine => ({ accountId: "", description: "", quantity: "1", unitPrice: "", discountPercent: "", taxCodeId: "" });
+export const blankLine = (): DraftLine => ({ accountId: "", description: "", quantity: "1", unitPrice: "", discountPercent: "", taxCodeId: "" });
 
 /** The rate in force on a date, as the API applies it. */
 export function rateOn(tax: TaxCode | undefined, on: string): number {
@@ -132,6 +134,7 @@ export function DocumentForm({ type }: { type: DocumentType }) {
     originalDocumentId: params.get("original") ?? "",
   });
   const [lines, setLines] = useState<DraftLine[]>([blankLine()]);
+  const dimensions = useDimensionsEnabled();
   const originals = useCompanyQuery<Paged<TradeDocument>>(
     "originals",
     `/${documentType(type.ledger, "Invoice").resource}`,
@@ -159,6 +162,9 @@ export function DocumentForm({ type }: { type: DocumentType }) {
           unitPrice: parseAmount(l.unitPrice),
           discountPercent: parseAmount(l.discountPercent) || 0,
           taxCodeId: l.taxCodeId || null,
+          costCentreId: l.costCentreId || null,
+          departmentId: l.departmentId || null,
+          projectId: l.projectId || null,
         })),
       };
       return api.post<TradeDocument>(path(`/${type.resource}`), body);
@@ -223,7 +229,10 @@ export function DocumentForm({ type }: { type: DocumentType }) {
             { label: "Net", className: "w-32 text-right" },
           ]}
           renderLine={(line, update, i) => [
-            <AccountSelect key="a" aria-label={`Account, line ${i + 1}`} value={line.accountId} onChange={(v) => update({ accountId: v })} filter={(a) => !a.isControlAccount} required />,
+            <div key="a">
+              <AccountSelect aria-label={`Account, line ${i + 1}`} value={line.accountId} onChange={(v) => update({ accountId: v })} filter={(a) => !a.isControlAccount} required />
+              {dimensions && <LineDimensionPickers value={line} onChange={update} line={i} />}
+            </div>,
             <Input key="d" aria-label={`Description, line ${i + 1}`} value={line.description} onChange={(e) => update({ description: e.target.value })} required />,
             <AmountInput key="q" aria-label={`Quantity, line ${i + 1}`} value={line.quantity} onChange={(e) => update({ quantity: e.target.value })} required />,
             <AmountInput key="p" aria-label={`Unit price, line ${i + 1}`} value={line.unitPrice} onChange={(e) => update({ unitPrice: e.target.value })} required />,
@@ -280,6 +289,7 @@ export function DocumentDetail({ type }: { type: DocumentType }) {
   );
   const remove = useAction(() => api.delete(path(`/${type.resource}/${documentId}`)), () => navigate(`/c/${companyId}/${type.resource}`));
   const doVoid = useAction(() => api.post<TradeDocument>(path(`/${type.resource}/${documentId}/void`), { reason: voiding.reason, date: voiding.date }));
+  const send = useAction(() => api.post<{ id: string; to: string }>(path(`/${type.resource}/${documentId}/send`), { to: null }));
   const accountMap = byId(accounts.data);
   const taxMap = byId(taxes.data);
   const payables = type.ledger === "Payables";
@@ -343,6 +353,11 @@ export function DocumentDetail({ type }: { type: DocumentType }) {
                       Credit note
                     </Button>
                   )}
+                  {d.status === "Posted" && !payables && manage && (
+                    <Button variant="secondary" busy={send.isPending} onClick={() => send.mutate()}>
+                      Email to customer
+                    </Button>
+                  )}
                   {d.status === "Posted" && manage && (
                     <Button variant="danger" onClick={() => setVoiding({ ...voiding, open: !voiding.open })}>
                       Void…
@@ -351,7 +366,8 @@ export function DocumentDetail({ type }: { type: DocumentType }) {
                 </>
               }
             />
-            <ErrorMessage error={act.error ?? remove.error ?? doVoid.error} />
+            <ErrorMessage error={act.error ?? remove.error ?? doVoid.error ?? send.error} />
+            {send.data && <p className="mb-3 text-sm text-emerald-700">Queued for {send.data.to}. Follow it in the email outbox.</p>}
             {voiding.open && (
               <Card title="Void this document" className="my-4">
                 <p className="mb-3 text-sm text-slate-600">
@@ -411,6 +427,9 @@ export function DocumentDetail({ type }: { type: DocumentType }) {
                 Settled {money(d.allocatedAmount)} · <span className="font-semibold">Outstanding {d.currencyCode} {money(d.outstanding)}</span>
               </p>
             )}
+            <div className="mt-6">
+              <Attachments entityType="documents" entityId={d.id} />
+            </div>
           </>
         );
       }}

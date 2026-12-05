@@ -5,6 +5,8 @@ import { api } from "../api/client";
 import { accountLabel, byId, useAccounts, useAction, useCompany, useCompanyId, useCompanyPath, useCompanyQuery } from "../api/hooks";
 import type { Journal, JournalStatus, Paged } from "../api/types";
 import { Permission, useSession } from "../auth/session";
+import { Attachments } from "../components/Attachments";
+import { type LineDimensions, LineDimensionPickers, useDimensionsEnabled } from "../components/Dimensions";
 import { LinesEditor } from "../components/LinesEditor";
 import { AccountSelect } from "../components/pickers";
 import { Table } from "../components/Table";
@@ -79,7 +81,7 @@ export function Pager({ page, pageSize, total, onPage }: { page: number; pageSiz
   );
 }
 
-interface DraftLine {
+interface DraftLine extends LineDimensions {
   accountId: string;
   description: string;
   debit: string;
@@ -92,8 +94,9 @@ export function JournalForm() {
   const path = useCompanyPath();
   const companyId = useCompanyId();
   const navigate = useNavigate();
-  const [header, setHeader] = useState({ entryDate: today(), description: "", reference: "" });
+  const [header, setHeader] = useState({ entryDate: today(), description: "", reference: "", autoReverseOn: "" });
   const [lines, setLines] = useState<DraftLine[]>([blankLine(), blankLine()]);
+  const dimensions = useDimensionsEnabled();
   const debit = sum(lines.map((l) => parseAmount(l.debit) || 0));
   const credit = sum(lines.map((l) => parseAmount(l.credit) || 0));
   const invalid = lines.some((l) => Number.isNaN(parseAmount(l.debit)) || Number.isNaN(parseAmount(l.credit)));
@@ -103,9 +106,18 @@ export function JournalForm() {
       api.post<Journal>(path("/journals"), {
         ...header,
         reference: header.reference || null,
+        autoReverseOn: header.autoReverseOn || null,
         lines: lines
           .filter((l) => l.accountId)
-          .map((l) => ({ accountId: l.accountId, debit: parseAmount(l.debit), credit: parseAmount(l.credit), description: l.description || null })),
+          .map((l) => ({
+            accountId: l.accountId,
+            debit: parseAmount(l.debit),
+            credit: parseAmount(l.credit),
+            description: l.description || null,
+            costCentreId: l.costCentreId || null,
+            departmentId: l.departmentId || null,
+            projectId: l.projectId || null,
+          })),
       }),
     (journal) => navigate(`/c/${companyId}/journals/${journal.id}`),
   );
@@ -127,6 +139,9 @@ export function JournalForm() {
               {(id) => <Input id={id} value={header.description} onChange={(e) => setHeader({ ...header, description: e.target.value })} required />}
             </Field>
             <Field label="Reference">{(id) => <Input id={id} value={header.reference} onChange={(e) => setHeader({ ...header, reference: e.target.value })} />}</Field>
+            <Field label="Reverse automatically on" hint="For an accrual or prepayment: usually the first day of next month">
+              {(id) => <Input id={id} type="date" value={header.autoReverseOn} onChange={(e) => setHeader({ ...header, autoReverseOn: e.target.value })} />}
+            </Field>
           </div>
         </Card>
         <LinesEditor
@@ -135,7 +150,10 @@ export function JournalForm() {
           blank={blankLine}
           headers={[{ label: "Account", className: "w-80" }, { label: "Description" }, { label: "Debit", className: "w-36 text-right" }, { label: "Credit", className: "w-36 text-right" }]}
           renderLine={(line, update, i) => [
-            <AccountSelect key="a" aria-label={`Account, line ${i + 1}`} value={line.accountId} onChange={(v) => update({ accountId: v })} filter={(a) => !a.isControlAccount} />,
+            <div key="a">
+              <AccountSelect aria-label={`Account, line ${i + 1}`} value={line.accountId} onChange={(v) => update({ accountId: v })} filter={(a) => !a.isControlAccount} />
+              {dimensions && <LineDimensionPickers value={line} onChange={update} line={i} />}
+            </div>,
             <Input key="d" aria-label={`Description, line ${i + 1}`} value={line.description} onChange={(e) => update({ description: e.target.value })} />,
             <AmountInput key="dr" aria-label={`Debit, line ${i + 1}`} value={line.debit} onChange={(e) => update({ debit: e.target.value, credit: e.target.value ? "" : line.credit })} />,
             <AmountInput key="cr" aria-label={`Credit, line ${i + 1}`} value={line.credit} onChange={(e) => update({ credit: e.target.value, debit: e.target.value ? "" : line.debit })} />,
@@ -271,6 +289,9 @@ export function JournalDetail() {
                 { header: "Credit", align: "right", cell: (l) => moneyOrBlank(l.credit), footer: money(j.totalBaseCredit) },
               ]}
             />
+            <div className="mt-6">
+              <Attachments entityType="journals" entityId={j.id} />
+            </div>
           </>
         );
       }}

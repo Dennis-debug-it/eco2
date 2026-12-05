@@ -1,12 +1,16 @@
 import { NavLink, Outlet, useNavigate } from "react-router";
+import { Feature, useEntitlements } from "../api/entitlements";
 import { useCompany, useCompanyId } from "../api/hooks";
 import { Permission, useSession } from "../auth/session";
+import { NotificationBell } from "./Notifications";
 import { cx } from "./ui";
 
 interface NavItem {
   to: string;
   label: string;
   permission?: string;
+  /** Edition feature that must be included. */
+  feature?: string;
 }
 
 const sections: { title: string; items: NavItem[] }[] = [
@@ -16,6 +20,7 @@ const sections: { title: string; items: NavItem[] }[] = [
     items: [
       { to: "accounts", label: "Chart of accounts" },
       { to: "journals", label: "Journals" },
+      { to: "recurring-journals", label: "Recurring journals" },
       { to: "reports/trial-balance", label: "Trial balance" },
     ],
   },
@@ -24,9 +29,11 @@ const sections: { title: string; items: NavItem[] }[] = [
     items: [
       { to: "customers", label: "Customers" },
       { to: "sales-invoices", label: "Sales invoices" },
+      { to: "recurring-invoices", label: "Recurring invoices" },
       { to: "sales-credit-notes", label: "Credit notes" },
       { to: "receipts", label: "Receipts" },
       { to: "receivables/ageing", label: "Ageing" },
+      { to: "reminders", label: "Payment reminders" },
     ],
   },
   {
@@ -37,6 +44,7 @@ const sections: { title: string; items: NavItem[] }[] = [
       { to: "supplier-credit-notes", label: "Credit notes" },
       { to: "payments", label: "Payments" },
       { to: "payables/ageing", label: "Ageing" },
+      { to: "expense-claims", label: "Expense claims", feature: Feature.ExpenseClaims },
     ],
   },
   {
@@ -44,6 +52,26 @@ const sections: { title: string; items: NavItem[] }[] = [
     items: [
       { to: "bank-accounts", label: "Bank accounts" },
       { to: "mpesa", label: "M-Pesa" },
+      { to: "intelligence/cash-forecast", label: "Cash forecast", feature: Feature.Intelligence },
+    ],
+  },
+  {
+    title: "Fixed assets",
+    items: [
+      { to: "fixed-assets", label: "Asset register", feature: Feature.FixedAssets },
+      { to: "fixed-assets/depreciation", label: "Depreciation", feature: Feature.FixedAssets },
+      { to: "asset-categories", label: "Categories", feature: Feature.FixedAssets },
+      { to: "fixed-assets/reports", label: "Asset reports", feature: Feature.FixedAssets },
+    ],
+  },
+  {
+    title: "Planning",
+    items: [
+      { to: "budgets", label: "Budgets and forecasts", feature: Feature.Budgets },
+      { to: "reports/budget-vs-actual", label: "Budget vs actual", feature: Feature.Budgets },
+      { to: "reports/rolling-forecast", label: "Rolling forecast", feature: Feature.Budgets },
+      { to: "reports/project-profitability", label: "Project profitability", feature: Feature.ProjectAccounting },
+      { to: "dimensions", label: "Dimensions", feature: Feature.Dimensions },
     ],
   },
   {
@@ -51,13 +79,33 @@ const sections: { title: string; items: NavItem[] }[] = [
     items: [
       { to: "reports/profit-and-loss", label: "Profit and loss" },
       { to: "reports/balance-sheet", label: "Balance sheet" },
+      { to: "reports/cash-flow", label: "Cash flow" },
+      { to: "intelligence", label: "Insights", feature: Feature.Intelligence },
     ],
   },
   {
-    title: "Tax and setup",
+    title: "Group",
     items: [
+      { to: "intercompany", label: "Intercompany", feature: Feature.Intercompany },
+      { to: "consolidation", label: "Consolidation", feature: Feature.Consolidation },
+    ],
+  },
+  {
+    title: "Tax",
+    items: [
+      { to: "tax/vat-return", label: "VAT return" },
+      { to: "tax/withholdings", label: "Withholding tax" },
       { to: "etims", label: "KRA eTIMS" },
+    ],
+  },
+  {
+    title: "Period end and setup",
+    items: [
       { to: "periods", label: "Periods" },
+      { to: "revaluation", label: "Currency revaluation" },
+      { to: "delegations", label: "Approval cover" },
+      { to: "integration", label: "Integration inbox", feature: Feature.IntegrationInbox, permission: Permission.IntegrationManage },
+      { to: "emails", label: "Email outbox" },
       { to: "imports", label: "Data migration", permission: Permission.MigrationManage },
     ],
   },
@@ -67,6 +115,8 @@ export function CompanyLayout() {
   const companyId = useCompanyId();
   const company = useCompany();
   const { session, signOut, can } = useSession();
+  const entitlements = useEntitlements();
+  const visible = (item: NavItem) => (!item.permission || can(item.permission)) && (!item.feature || entitlements.has(item.feature));
   const navigate = useNavigate();
 
   return (
@@ -74,6 +124,7 @@ export function CompanyLayout() {
       <aside className="sticky top-0 print:hidden flex h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white">
         <div className="border-b border-slate-200 px-4 py-4">
           <p className="text-xs font-semibold tracking-wide text-brand-700 uppercase">Ecosys Finance</p>
+          <div className="flex items-start justify-between gap-2">
           <button
             type="button"
             onClick={() => navigate("/")}
@@ -82,16 +133,26 @@ export function CompanyLayout() {
           >
             {company.data?.name ?? "…"}
           </button>
-          {company.data && <p className="text-xs text-slate-500">{company.data.code} · {company.data.baseCurrency}</p>}
+          <div className="mt-0.5">
+            <NotificationBell companyId={companyId} />
+          </div>
+          </div>
+          {company.data && (
+            <p className="text-xs text-slate-500">
+              {company.data.code} · {company.data.baseCurrency}
+              {entitlements.edition && ` · ${entitlements.edition}`}
+            </p>
+          )}
         </div>
         <nav className="flex-1 px-2 py-3" aria-label="Main">
-          {sections.map((section) => (
+          {sections
+            .map((section) => ({ ...section, items: section.items.filter(visible) }))
+            .filter((section) => section.items.length > 0)
+            .map((section) => (
             <div key={section.title || "home"} className="mb-3">
               {section.title && <p className="px-2 pb-1 text-xs font-semibold text-slate-500">{section.title}</p>}
               <ul>
-                {section.items
-                  .filter((item) => !item.permission || can(item.permission))
-                  .map((item) => (
+                {section.items.map((item) => (
                     <li key={item.to}>
                       <NavLink
                         to={`/c/${companyId}/${item.to}`}

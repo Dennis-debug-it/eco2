@@ -210,6 +210,11 @@ const importSteps: { kind: ImportKind; title: string; help: string }[] = [
   { kind: "OpenReceivables", title: "4. Open receivables", help: "Each unpaid invoice (positive) or unapplied credit (negative), with its original number and date." },
   { kind: "OpenPayables", title: "5. Open payables", help: "Each unpaid bill with the supplier's invoice number as reference." },
   { kind: "OpeningBalances", title: "6. Opening trial balance", help: "Every balance on the opening date. Control accounts must equal their open items." },
+  {
+    kind: "MonthlyHistory",
+    title: "7. Monthly history (optional)",
+    help: "Up to two prior years of monthly account movements (period as yyyy-mm), for comparatives and budgets. Set up the prior fiscal years first; one journal posts per month.",
+  },
 ];
 
 export function Imports() {

@@ -469,7 +469,7 @@ export interface EtimsQueueStatus {
   oldestPendingSince: string | null;
 }
 
-export type ImportKind = "Accounts" | "Customers" | "Suppliers" | "OpenReceivables" | "OpenPayables" | "OpeningBalances";
+export type ImportKind = "Accounts" | "Customers" | "Suppliers" | "OpenReceivables" | "OpenPayables" | "OpeningBalances" | "MonthlyHistory";
 export type ImportStatus = "Validated" | "Invalid" | "Committed" | "Discarded";
 
 export interface ImportBatch {

@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import { accountLabel, byId, useAccounts, useCompanyId, useCompanyPath } from "../api/hooks";
 import type { Account, AccountLedger, AccountType } from "../api/types";
 import { Permission, useSession } from "../auth/session";
+import { ExportButtons } from "../components/Exports";
 import { Table } from "../components/Table";
 import { Badge, Button, Card, ErrorMessage, Field, Input, PageHeader, QueryState, Select } from "../components/ui";
 import { date, humanize, money, moneyOrBlank, startOfYear, today } from "../lib/format";
@@ -182,6 +183,7 @@ export function AccountLedgerPage() {
           <div className="flex items-end gap-2">
             <Field label="From">{(id) => <Input id={id} type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />}</Field>
             <Field label="To">{(id) => <Input id={id} type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />}</Field>
+            <ExportButtons report="account-ledger" query={{ ...range, accountId }} />
           </div>
         }
       />

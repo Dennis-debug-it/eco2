@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { useCompanyId, useCompanyQuery } from "../api/hooks";
 import type { AgeingReport, BalanceSheet, ControlReconciliation, ProfitAndLoss, StatementSection, TradeLedger, TrialBalance } from "../api/types";
+import { ExportButtons } from "../components/Exports";
 import { Table } from "../components/Table";
 import { Badge, Button, Card, Field, Input, PageHeader, QueryState } from "../components/ui";
 import { date, money, moneyOrBlank, startOfYear, today } from "../lib/format";
@@ -34,6 +35,7 @@ export function TrialBalancePage() {
             <DateInput label="Movements from" value={range.from} onChange={(from) => setRange({ ...range, from })} />
             <DateInput label="As at" value={range.asOf} onChange={(asOf) => setRange({ ...range, asOf })} />
             <PrintButton />
+            <ExportButtons report="trial-balance" query={range} />
           </>
         }
       />
@@ -127,6 +129,7 @@ export function ProfitAndLossPage() {
             <DateInput label="From" value={range.from} onChange={(from) => setRange({ ...range, from })} />
             <DateInput label="To" value={range.to} onChange={(to) => setRange({ ...range, to })} />
             <PrintButton />
+            <ExportButtons report="profit-and-loss" query={{ from: range.from, to: range.to }} />
           </>
         }
       />
@@ -177,6 +180,7 @@ export function BalanceSheetPage() {
           <>
             <DateInput label="As at" value={asOf} onChange={setAsOf} />
             <PrintButton />
+            <ExportButtons report="balance-sheet" query={{ asOf }} />
           </>
         }
       />
@@ -230,6 +234,7 @@ export function AgeingPage({ ledger }: { ledger: TradeLedger }) {
           <>
             <DateInput label="As at" value={asOf} onChange={setAsOf} />
             <PrintButton />
+            <ExportButtons report="ageing" query={{ asOf, ledger }} />
           </>
         }
       />
