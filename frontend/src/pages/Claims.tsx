@@ -371,7 +371,8 @@ export function ExpenseClaimDetail() {
     <QueryState query={claim}>
       {(c) => {
         const own = c.claimantId === session?.userId;
-        const reviewer = can(Permission.ClaimsApprove) || can(Permission.ClaimsFinance);
+        // Segregation of duties: the API refuses any approval of one's own claim, so those buttons are not offered.
+        const reviewer = !own && (can(Permission.ClaimsApprove) || can(Permission.ClaimsFinance));
         return (
           <>
             <PageHeader
@@ -402,12 +403,12 @@ export function ExpenseClaimDetail() {
                       </Button>
                     </>
                   )}
-                  {c.status === "Submitted" && can(Permission.ClaimsApprove) && (
+                  {c.status === "Submitted" && !own && can(Permission.ClaimsApprove) && (
                     <Button busy={approve.isPending} onClick={() => approve.mutate()}>
                       Approve
                     </Button>
                   )}
-                  {c.status === "ManagerApproved" && can(Permission.ClaimsFinance) && <Button onClick={() => setPrompt("finance")}>Approve and post…</Button>}
+                  {c.status === "ManagerApproved" && !own && c.managerApprovedBy !== session?.userId && can(Permission.ClaimsFinance) && <Button onClick={() => setPrompt("finance")}>Approve and post…</Button>}
                   {c.status === "Posted" && can(Permission.ClaimsFinance) && <Button onClick={() => setPrompt("pay")}>Record payment…</Button>}
                 </>
               }
@@ -483,6 +484,11 @@ export function ExpenseClaimDetail() {
                   <ErrorMessage error={paid.error} />
                 </form>
               </Card>
+            )}
+            {own && (c.status === "Submitted" || c.status === "ManagerApproved") && (
+              <p className="mb-4 rounded-md bg-slate-100 p-3 text-sm text-slate-700">
+                {c.status === "Submitted" ? "Waiting for a manager to approve." : "Approved by your manager; waiting for finance."} You cannot approve your own claim.
+              </p>
             )}
             {c.status === "Draft" && c.returnReason && <p className="mb-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800">Returned: {c.returnReason}</p>}
             {c.status === "Rejected" && c.rejectionReason && <p className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-800">Rejected: {c.rejectionReason}</p>}

@@ -16,7 +16,7 @@ npm run dev
 
 Open http://localhost:5173. Vite proxies `/api` and `/dev` to `ECOSYS_API_URL` (default http://localhost:8080).
 
-Sign in with any user name. The Development API's `/dev/token` issues a token with every permission. The tenant field keeps the same books between sessions; a new tenant starts empty. Create a company from the Kenyan chart template, and it opens with its first fiscal year.
+Sign in with any user name. The Development API's `/dev/token` issues a token with every permission, on the Enterprise edition. The tenant field keeps the same books between sessions; a new tenant starts empty. Create a company from the Kenyan chart template, and it opens with its first fiscal year.
 
 ## Check
 
@@ -38,13 +38,16 @@ CI runs all three on every change under `frontend/`.
 
 | Area | Screens |
 |---|---|
-| General ledger | Chart of accounts and account ledgers, journals with submit, approve, return and reverse |
-| Receivables and payables | Customers and suppliers with statements; invoices, bills and credit notes; receipts and payments with allocations |
+| General ledger | Chart of accounts and account ledgers; journals with dimensions, attachments, submit, approve, return, reverse and auto-reversal; recurring journals; foreign currency revaluation |
+| Receivables and payables | Customers and suppliers with statements (emailed or downloaded); invoices, bills and credit notes; recurring invoices; payment reminders; receipts and payments with allocations |
 | Cash and banking | Bank and cash accounts, statement import, auto-match, matching or booking each line, reconciliation; M-Pesa endpoints and the review queue |
-| Reports | Trial balance, profit and loss, balance sheet, ageing with control account reconciliation. Reports print cleanly from the browser. |
-| Setup | Periods, KRA eTIMS settings and submissions, data migration imports |
+| Reports | Trial balance, profit and loss, balance sheet, cash flow statement, ageing with control account reconciliation, PDF and Excel exports. Reports print cleanly from the browser. |
+| Tax | VAT return, withholding tax certificates, KRA eTIMS settings and submissions |
+| Setup | Periods, approval cover (delegations), email outbox, notifications, data migration imports including monthly history |
+| Professional | Dimensions (cost centres, departments, projects) and posting rules; budgets and forecasts with the period grid, CSV import, approval and roll-forward; budget vs actual, rolling forecast, project profitability; fixed assets (categories, register, capitalise, revalue, impair, transfer, dispose, monthly depreciation, movement schedule, ledger check, wear and tear and deferred tax); expense claims with receipts, manager and finance approval and reimbursement |
+| Enterprise | Integration inbox (events, payloads, retry, ignore, account maps); intercompany accounts, transactions posted in both companies, reconciliation; consolidation groups with the consolidated trial balance, translation rates and group adjustments; insights (ratios and findings) and a 13-week cash forecast |
 
-Buttons for actions the user's token does not permit are hidden; the API enforces the same permissions.
+Navigation shows only what the company's edition includes (from `GET /api/v1/entitlements`); the API answers `403 edition_required` for the rest. Buttons for actions the user's token does not permit are hidden; the API enforces the same permissions.
 
 ## Layout
 

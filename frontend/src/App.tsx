@@ -30,6 +30,7 @@ const delegations = () => import("./pages/Delegations");
 const planning = () => import("./pages/Planning");
 const assets = () => import("./pages/Assets");
 const claims = () => import("./pages/Claims");
+const enterprise = () => import("./pages/Enterprise");
 
 const essentialsRoutes: RouteObject[] = [
   { path: "recurring-journals", ...lazyPage(periodEnd, "RecurringJournals") },
@@ -69,6 +70,18 @@ const professionalRoutes: RouteObject[] = [
   { path: "expense-claims/new", ...lazyPage(claims, "ExpenseClaimForm") },
   { path: "expense-claims/:id", ...lazyPage(claims, "ExpenseClaimDetail") },
   { path: "expense-claims/:id/edit", ...lazyPage(claims, "ExpenseClaimForm") },
+];
+
+const enterpriseRoutes: RouteObject[] = [
+  { path: "integration", ...lazyPage(enterprise, "IntegrationInbox") },
+  { path: "integration/events/:id", ...lazyPage(enterprise, "IntegrationEventDetail") },
+  { path: "intercompany", ...lazyPage(enterprise, "Intercompany") },
+  { path: "intercompany/new", ...lazyPage(enterprise, "IntercompanyForm") },
+  { path: "intercompany/:id", ...lazyPage(enterprise, "IntercompanyDetail") },
+  { path: "consolidation", ...lazyPage(enterprise, "ConsolidationGroups") },
+  { path: "consolidation/:id", ...lazyPage(enterprise, "ConsolidationGroupDetail") },
+  { path: "intelligence", ...lazyPage(enterprise, "Intelligence") },
+  { path: "intelligence/cash-forecast", ...lazyPage(enterprise, "CashForecastPage") },
 ];
 
 const queryClient = new QueryClient({
@@ -132,6 +145,7 @@ export const routes: RouteObject[] = [
           { path: "imports", element: <Imports /> },
           ...essentialsRoutes,
           ...professionalRoutes,
+          ...enterpriseRoutes,
         ],
       },
       { path: "*", element: <Navigate to="/" replace /> },
