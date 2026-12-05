@@ -31,6 +31,7 @@ const planning = () => import("./pages/Planning");
 const assets = () => import("./pages/Assets");
 const claims = () => import("./pages/Claims");
 const enterprise = () => import("./pages/Enterprise");
+const cash = () => import("./pages/Cash");
 
 const essentialsRoutes: RouteObject[] = [
   { path: "recurring-journals", ...lazyPage(periodEnd, "RecurringJournals") },
@@ -48,6 +49,12 @@ const essentialsRoutes: RouteObject[] = [
   { path: "reminders", ...lazyPage(messaging, "Reminders") },
   { path: "emails", ...lazyPage(messaging, "Emails") },
   { path: "delegations", ...lazyPage(delegations, "Delegations") },
+  { path: "audit", ...lazyPage(cash, "AuditTrail") },
+  { path: "payment-runs", ...lazyPage(cash, "PaymentRun") },
+  { path: "bank-transfers", ...lazyPage(cash, "BankTransfers") },
+  { path: "cashbook", ...lazyPage(cash, "CashbookEntries") },
+  { path: "cashbook/new", ...lazyPage(cash, "CashbookEntryForm") },
+  { path: "cashbook/:id", ...lazyPage(cash, "CashbookEntryDetail") },
 ];
 
 /** Professional edition. The API answers 403 edition_required when the company's edition lacks the feature. */

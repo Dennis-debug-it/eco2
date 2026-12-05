@@ -92,7 +92,7 @@ public sealed class TradeReports(FinanceDbContext db, CompanyContext companies, 
         var events = new List<(DateOnly Date, string Type, string? Number, string? Reference, decimal Amount)>();
         foreach (var d in documents)
         {
-            var sign = d.Kind == TradeDocumentKind.Invoice ? 1m : -1m;
+            var sign = d.Kind.IsCharge() ? 1m : -1m;
             var name = DocumentType(ledger, d.Kind);
             events.Add((d.Date, name, d.Number, d.Reference, sign * d.Total));
             if (d.VoidDate is { } v && v <= to) events.Add((v, $"{name} voided", d.Number, d.VoidReason, -sign * d.Total));
@@ -168,6 +168,7 @@ public sealed class TradeReports(FinanceDbContext db, CompanyContext companies, 
     {
         (TradeLedger.Receivables, TradeDocumentKind.Invoice) => "Invoice",
         (TradeLedger.Payables, TradeDocumentKind.Invoice) => "Bill",
+        (_, TradeDocumentKind.DebitNote) => "Debit note",
         _ => "Credit note",
     };
 
@@ -207,7 +208,7 @@ public sealed class TradeReports(FinanceDbContext db, CompanyContext companies, 
         {
             var (amount, baseAmount) = applied.GetValueOrDefault(d.Id);
             if (d.Total == amount && d.BaseTotal == baseAmount) continue;
-            items.Add(new OpenItem(d.Id, d.PartyId, d.ControlAccountId, d.Kind == TradeDocumentKind.Invoice ? DocumentType(ledger, d.Kind) : "Credit note",
+            items.Add(new OpenItem(d.Id, d.PartyId, d.ControlAccountId, DocumentType(ledger, d.Kind),
                 d.Kind == TradeDocumentKind.CreditNote, d.Number, d.Reference, d.Date, d.DueDate, d.Total - amount, d.BaseTotal - baseAmount, d.CurrencyCode));
         }
         foreach (var s in settlements)

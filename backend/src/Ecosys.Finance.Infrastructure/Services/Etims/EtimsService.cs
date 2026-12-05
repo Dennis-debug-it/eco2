@@ -134,7 +134,7 @@ public sealed class EtimsService(
         var request = EtimsSaleRequest.FromJson(submission.RequestPayload);
         var now = clock.GetUtcNow();
 
-        // A credit note goes only after the invoice it corrects has been signed.
+        // A credit or debit note goes only after the invoice it refers to has been signed.
         if (document.OriginalDocumentId is { } originalId
             && await db.TradeDocuments.AnyAsync(d => d.Id == originalId && d.EtimsStatus == EtimsStatus.Pending, ct))
         {

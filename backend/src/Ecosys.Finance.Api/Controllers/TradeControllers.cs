@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using Ecosys.Finance.Api.Auth;
 using Ecosys.Finance.Api.Contracts;
 using Ecosys.Finance.Domain.Trade;
@@ -62,6 +63,7 @@ public abstract class PartiesControllerBase(TradeLedger ledger, PartyService par
     public Task<PartyStatement> Statement(Guid companyId, Guid partyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
         reports.StatementAsync(companyId, Ledger, partyId, from, to, ct);
 
+    [EnableRateLimiting(RateLimits.Heavy)]
     [HttpGet("{partyId:guid}/statement.pdf")]
     [Authorize(Permissions.LedgerView)]
     public async Task<IActionResult> StatementPdf(Guid companyId, Guid partyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to,
@@ -128,6 +130,7 @@ public abstract class TradeDocumentsControllerBase(TradeLedger ledger, TradeDocu
         TradeDocumentResponse.From(await Load(companyId, documentId, ct));
 
     /// <summary>The document as a PDF: a tax invoice or credit note with its eTIMS signature once KRA has signed it.</summary>
+    [EnableRateLimiting(RateLimits.Heavy)]
     [HttpGet("{documentId:guid}/pdf")]
     [Authorize(Permissions.LedgerView)]
     public async Task<IActionResult> Pdf(Guid companyId, Guid documentId, [FromServices] Infrastructure.Exports.DocumentPdfs pdfs, CancellationToken ct)
@@ -240,6 +243,16 @@ public sealed class BillsController(TradeDocumentService documents, AllocationSe
 [Route("api/v1/companies/{companyId:guid}/supplier-credit-notes")]
 public sealed class SupplierCreditNotesController(TradeDocumentService documents, AllocationService allocations)
     : TradeDocumentsControllerBase(TradeLedger.Payables, TradeDocumentKind.CreditNote, documents, allocations);
+
+[ApiController]
+[Route("api/v1/companies/{companyId:guid}/sales-debit-notes")]
+public sealed class SalesDebitNotesController(TradeDocumentService documents, AllocationService allocations)
+    : TradeDocumentsControllerBase(TradeLedger.Receivables, TradeDocumentKind.DebitNote, documents, allocations);
+
+[ApiController]
+[Route("api/v1/companies/{companyId:guid}/supplier-debit-notes")]
+public sealed class SupplierDebitNotesController(TradeDocumentService documents, AllocationService allocations)
+    : TradeDocumentsControllerBase(TradeLedger.Payables, TradeDocumentKind.DebitNote, documents, allocations);
 
 public abstract class SettlementsControllerBase(TradeLedger ledger, SettlementService settlements, AllocationService allocations)
     : TradeControllerBase(ledger)

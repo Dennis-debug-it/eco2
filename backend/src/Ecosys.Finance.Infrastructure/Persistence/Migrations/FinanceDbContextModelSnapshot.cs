@@ -571,6 +571,16 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<string>("TagNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("tag_number");
+
+                    b.PrimitiveCollection<List<string>>("Tags")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("tags");
+
                     b.Property<decimal>("TaxCost")
                         .HasPrecision(19, 4)
                         .HasColumnType("numeric(19,4)")
@@ -614,10 +624,20 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                     b.HasIndex("SourceDocumentId")
                         .HasDatabaseName("ix_fixed_assets_source_document_id");
 
+                    b.HasIndex("Tags")
+                        .HasDatabaseName("ix_fixed_assets_tags");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Tags"), "gin");
+
                     b.HasIndex("CompanyId", "Number")
                         .IsUnique()
                         .HasDatabaseName("ix_fixed_assets_company_id_number")
                         .HasFilter("number IS NOT NULL");
+
+                    b.HasIndex("CompanyId", "TagNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_fixed_assets_company_id_tag_number")
+                        .HasFilter("tag_number IS NOT NULL");
 
                     b.HasIndex("CompanyId", "Status", "CategoryId")
                         .HasDatabaseName("ix_fixed_assets_company_id_status_category_id");

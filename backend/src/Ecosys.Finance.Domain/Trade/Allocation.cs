@@ -47,8 +47,8 @@ public sealed class Allocation : ITenantOwned
     public static Allocation Apply(Settlement source, TradeDocument target, decimal amount, DateOnly date, int baseDecimals, string userId, DateTimeOffset now)
     {
         EnsureMatch(source.Ledger, source.PartyId, source.CurrencyCode, target);
-        if (target.Kind != TradeDocumentKind.Invoice)
-            throw new DomainException("validation", "Receipts and payments settle invoices and bills, not credit notes.");
+        if (!target.Kind.IsCharge())
+            throw new DomainException("validation", "Receipts and payments settle invoices, bills and debit notes, not credit notes.");
         EnsureSameControl(source.ControlAccountId, target);
         var targetBase = target.Allocate(amount, baseDecimals);
         var sourceBase = source.Allocate(amount, baseDecimals);
@@ -60,8 +60,8 @@ public sealed class Allocation : ITenantOwned
         if (creditNote.Kind != TradeDocumentKind.CreditNote)
             throw new DomainException("validation", "Only a credit note can be allocated to an invoice.");
         EnsureMatch(creditNote.Ledger, creditNote.PartyId, creditNote.CurrencyCode, target);
-        if (target.Kind != TradeDocumentKind.Invoice)
-            throw new DomainException("validation", "A credit note settles an invoice or bill.");
+        if (!target.Kind.IsCharge())
+            throw new DomainException("validation", "A credit note settles an invoice, bill or debit note.");
         EnsureSameControl(creditNote.ControlAccountId, target);
         var targetBase = target.Allocate(amount, baseDecimals);
         var sourceBase = creditNote.Allocate(amount, baseDecimals);

@@ -37,7 +37,11 @@ public sealed record FixedAssetRequest(
     decimal? ReducingRatePercent = null,
     decimal? ResidualValue = null,
     Guid? SourceDocumentId = null,
-    AssetOpeningRequest? Opening = null);
+    AssetOpeningRequest? Opening = null,
+    string? TagNumber = null,
+    IReadOnlyList<string>? Tags = null);
+
+public sealed record AssetTagsRequest(string? TagNumber, IReadOnlyList<string>? Tags);
 
 /// <summary>
 /// OffsetAccountId: the account credited with the cost (bank, accrual, suspense). Leave it out when the cost is already
@@ -130,13 +134,38 @@ public sealed class FixedAssetService(
 
     // ---- Register
 
-    public async Task<List<FixedAsset>> ListAsync(Guid companyId, AssetStatus? status, Guid? categoryId, CancellationToken ct)
+    public async Task<List<FixedAsset>> ListAsync(Guid companyId, AssetStatus? status, Guid? categoryId, CancellationToken ct, string? tag = null)
     {
         await companies.EnsureExistsAsync(companyId, ct);
         var query = db.FixedAssets.AsNoTracking().Where(a => a.CompanyId == companyId);
         if (status is { } s) query = query.Where(a => a.Status == s);
         if (categoryId is { } c) query = query.Where(a => a.CategoryId == c);
+        if (!string.IsNullOrWhiteSpace(tag))
+        {
+            var t = tag.Trim();
+            query = query.Where(a => a.TagNumber == t || a.Tags.Contains(t));
+        }
         return await query.OrderBy(a => a.Number == null).ThenBy(a => a.Number).ThenBy(a => a.CreatedAt).Take(5000).ToListAsync(ct);
+    }
+
+    /// <summary>For scanning: the asset carrying a tag number.</summary>
+    public async Task<FixedAsset> ByTagAsync(Guid companyId, string tagNumber, CancellationToken ct) =>
+        await db.FixedAssets.AsNoTracking().SingleOrDefaultAsync(a => a.CompanyId == companyId && a.TagNumber == tagNumber.Trim(), ct)
+        ?? throw new NotFoundException("Fixed asset with tag", tagNumber);
+
+    public async Task<FixedAsset> SetTagsAsync(Guid companyId, Guid id, AssetTagsRequest request, CancellationToken ct)
+    {
+        var asset = await GetAsync(companyId, id, ct);
+        asset.SetTags(request.TagNumber, request.Tags);
+        await EnsureUniqueTagAsync(asset, ct);
+        await db.SaveChangesAsync(ct);
+        return asset;
+    }
+
+    private async Task EnsureUniqueTagAsync(FixedAsset asset, CancellationToken ct)
+    {
+        if (asset.TagNumber is { } tag && await db.FixedAssets.AnyAsync(a => a.CompanyId == asset.CompanyId && a.Id != asset.Id && a.TagNumber == tag, ct))
+            throw new ConflictException("duplicate_tag", $"Tag {tag} is already on another asset.");
     }
 
     public async Task<FixedAsset> GetAsync(Guid companyId, Guid id, CancellationToken ct) =>
@@ -181,6 +210,8 @@ public sealed class FixedAssetService(
         if (request.SourceDocumentId is { } doc && !await db.TradeDocuments.AnyAsync(d => d.Id == doc && d.CompanyId == companyId, ct))
             throw new NotFoundException("Document", doc);
         asset.LinkSourceDocument(request.SourceDocumentId);
+        asset.SetTags(request.TagNumber, request.Tags);
+        await EnsureUniqueTagAsync(asset, ct);
         if (request.Opening is { } o)
             asset.SetOpeningPosition(o.AccumulatedDepreciation, o.DepreciatedThrough, o.MonthsDepreciated, o.TaxWrittenDownValue, o.TaxValueDate);
     }

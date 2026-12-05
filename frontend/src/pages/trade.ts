@@ -13,7 +13,12 @@ export const documentTypes: Record<string, DocumentType> = {
   "sales-credit-notes": { resource: "sales-credit-notes", ledger: "Receivables", kind: "CreditNote", title: "Credit notes", single: "Credit note" },
   bills: { resource: "bills", ledger: "Payables", kind: "Invoice", title: "Supplier bills", single: "Bill" },
   "supplier-credit-notes": { resource: "supplier-credit-notes", ledger: "Payables", kind: "CreditNote", title: "Supplier credit notes", single: "Supplier credit note" },
+  "sales-debit-notes": { resource: "sales-debit-notes", ledger: "Receivables", kind: "DebitNote", title: "Debit notes", single: "Debit note" },
+  "supplier-debit-notes": { resource: "supplier-debit-notes", ledger: "Payables", kind: "DebitNote", title: "Supplier debit notes", single: "Supplier debit note" },
 };
+
+/** Invoices, bills and debit notes increase the balance and are settled by receipts, payments and credit notes. */
+export const isCharge = (kind: TradeDocument["kind"]) => kind !== "CreditNote";
 
 export function documentType(ledger: TradeLedger, kind: TradeDocument["kind"]): DocumentType {
   return Object.values(documentTypes).find((t) => t.ledger === ledger && t.kind === kind)!;

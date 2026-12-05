@@ -52,6 +52,8 @@ public sealed class DocumentPdfs(FinanceDbContext db, CompanyContext companies, 
         (TradeLedger.Receivables, TradeDocumentKind.Invoice) => "TAX INVOICE",
         (TradeLedger.Receivables, TradeDocumentKind.CreditNote) => "CREDIT NOTE",
         (TradeLedger.Payables, TradeDocumentKind.Invoice) => "SUPPLIER BILL",
+        (TradeLedger.Receivables, TradeDocumentKind.DebitNote) => "DEBIT NOTE",
+        (TradeLedger.Payables, TradeDocumentKind.DebitNote) => "SUPPLIER DEBIT NOTE",
         _ => "SUPPLIER CREDIT NOTE",
     };
 
@@ -87,7 +89,7 @@ public sealed class DocumentPdfs(FinanceDbContext db, CompanyContext companies, 
             ("Number", d.Number ?? "Draft"),
             ("Date", Pdf.Date(d.Date)),
         };
-        if (d.Kind == TradeDocumentKind.Invoice) lines.Add(("Due", Pdf.Date(d.DueDate)));
+        if (d.Kind.IsCharge()) lines.Add(("Due", Pdf.Date(d.DueDate)));
         if (originalNumber is not null) lines.Add(("Corrects", originalNumber));
         if (d.Reference is not null) lines.Add(("Reference", d.Reference));
         lines.Add(("Currency", d.CurrencyCode));
@@ -177,7 +179,7 @@ public sealed class DocumentPdfs(FinanceDbContext db, CompanyContext companies, 
             Total($"{code?.Code ?? "VAT"}{(rate is { } x ? $" {x:0.##}%" : "")} on {Pdf.Money(g.Sum(l => l.NetAmount))}", g.Sum(l => l.TaxAmount));
         }
         Total($"Total {d.CurrencyCode}", d.Total, bold: true);
-        if (d.Status == DocumentStatus.Posted && d.Kind == TradeDocumentKind.Invoice && d.AllocatedAmount != 0)
+        if (d.Status == DocumentStatus.Posted && d.Kind.IsCharge() && d.AllocatedAmount != 0)
         {
             Total("Paid or credited", d.AllocatedAmount);
             Total("Balance due", d.Outstanding, bold: true);

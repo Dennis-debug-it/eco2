@@ -66,7 +66,7 @@ public sealed class ReminderService(
         {
             var cutoff = today.AddDays(-settings.Stages.Min());
             var invoices = await db.TradeDocuments.AsNoTracking()
-                .Where(d => d.CompanyId == settings.CompanyId && d.Ledger == TradeLedger.Receivables && d.Kind == TradeDocumentKind.Invoice
+                .Where(d => d.CompanyId == settings.CompanyId && d.Ledger == TradeLedger.Receivables && d.Kind != TradeDocumentKind.CreditNote
                     && d.Status == DocumentStatus.Posted && d.Total > d.AllocatedAmount && d.DueDate <= cutoff
                     && !settings.ExcludedCustomerIds.Contains(d.PartyId))
                 .ToListAsync(ct);
@@ -118,7 +118,7 @@ public sealed class ReminderService(
             throw new DomainException("not_posted", "Only a posted document can be sent.");
         var party = await db.Parties.AsNoTracking().SingleAsync(p => p.Id == invoice.PartyId, ct);
         var address = to ?? party.Email ?? throw new DomainException("validation", $"Customer {party.Code} has no email address.");
-        var title = invoice.Kind == TradeDocumentKind.Invoice ? "Invoice" : "Credit note";
+        var title = invoice.Kind switch { TradeDocumentKind.Invoice => "Invoice", TradeDocumentKind.DebitNote => "Debit note", _ => "Credit note" };
         var email = await emails.QueueAsync(companyId, address, $"{title} {invoice.Number}", MessageTemplates.Invoice(party.Name, invoice),
             title, invoice.Id, [new EmailAttachment(DocumentKinds.Invoice, invoice.Id, $"{invoice.Number}.pdf")], ct);
         await db.SaveChangesAsync(ct);

@@ -14,9 +14,11 @@ public sealed class DocumentNumbering(FinanceDbContext db)
     public const string Journal = NumberSeries.Journal;
     public const string SalesInvoice = "INV";
     public const string SalesCreditNote = "SCN";
+    public const string SalesDebitNote = "SDN";
     public const string CustomerReceipt = "RCT";
     public const string SupplierBill = "BILL";
     public const string SupplierCreditNote = "PCN";
+    public const string SupplierDebitNote = "PDN";
     public const string SupplierPayment = "PAY";
     public const string BankTransfer = "TRF";
     public const string CashbookEntry = "CBK";

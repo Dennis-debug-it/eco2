@@ -174,6 +174,7 @@ public sealed class TaxReports(FinanceDbContext db, CompanyContext companies, Fi
             {
                 (TradeLedger.Receivables, TradeDocumentKind.Invoice) => "Invoice",
                 (TradeLedger.Payables, TradeDocumentKind.Invoice) => "Bill",
+                (_, TradeDocumentKind.DebitNote) => "Debit note",
                 _ => "Credit note",
             };
             if (reversed) type += " (voided)";

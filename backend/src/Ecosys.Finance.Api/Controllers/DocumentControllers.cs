@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using Ecosys.Finance.Api.Auth;
 using Ecosys.Finance.Domain.Documents;
 using Ecosys.Finance.Domain.Trade;
@@ -11,6 +12,7 @@ namespace Ecosys.Finance.Api.Controllers;
 /// <summary>Financial reports as PDF (A4, print-ready) or Excel (typed numbers and dates).</summary>
 [ApiController]
 [Route("api/v1/companies/{companyId:guid}/exports")]
+[EnableRateLimiting(RateLimits.Heavy)]
 public sealed class ExportsController(ReportExporter exporter) : ControllerBase
 {
     /// <summary>

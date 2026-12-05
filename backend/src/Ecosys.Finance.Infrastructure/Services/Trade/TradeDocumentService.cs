@@ -83,7 +83,7 @@ public sealed class TradeDocumentService(
         if (request.PartyId != document.PartyId)
             throw new DomainException("validation", $"A document's {ledger.PartyName().ToLowerInvariant()} cannot change. Delete the draft and create a new one.");
         if (request.OriginalDocumentId != document.OriginalDocumentId)
-            throw new DomainException("validation", "A credit note's original document cannot change.");
+            throw new DomainException("validation", "The original document of a credit or debit note cannot change.");
 
         var party = await PartyAsync(companyId, ledger, request.PartyId, ct);
         var rate = request.ExchangeRate ?? await resolver.ExchangeRateAsync(company, party.CurrencyCode, request.Date, ct);
@@ -139,7 +139,7 @@ public sealed class TradeDocumentService(
 
         if (ledger == TradeLedger.Payables)
             await approvals.EnsureCanApproveAsync(companyId, ApprovalDocumentType.SupplierBill, user.UserId, baseAmount, company.BaseCurrency, ct, document.Id);
-        if (ledger == TradeLedger.Receivables && document.Kind == TradeDocumentKind.Invoice && party.CreditLimit is { } limit && !overrideCreditLimit)
+        if (ledger == TradeLedger.Receivables && document.Kind.IsCharge() && party.CreditLimit is { } limit && !overrideCreditLimit)
         {
             var exposure = await TradeBalances.PartyBaseBalanceAsync(db, companyId, ledger, party.Id, ct);
             if (exposure + baseAmount > limit)
@@ -152,7 +152,7 @@ public sealed class TradeDocumentService(
         var original = document.OriginalDocumentId is { } originalId
             ? await db.TradeDocuments.SingleAsync(d => d.Id == originalId, ct)
             : null;
-        if (original is not null) await EnsureCreditWithinOriginalAsync(document, original, ct);
+        if (original is not null && document.Kind == TradeDocumentKind.CreditNote) await EnsureCreditWithinOriginalAsync(document, original, ct);
 
         await posting.ExecuteInTransactionAsync(async () =>
         {
@@ -168,7 +168,7 @@ public sealed class TradeDocumentService(
                     $"Approved and posted by {user.UserId}.", Link(document));
             await etims.QueueAsync(company, party, document, original, taxCodes, currencies.DecimalsOf(document.CurrencyCode), ct);
 
-            if (original is { Outstanding: > 0 } && original.ControlAccountId == party.ControlAccountId)
+            if (document.Kind == TradeDocumentKind.CreditNote && original is { Outstanding: > 0 } && original.ControlAccountId == party.ControlAccountId)
             {
                 await allocations.ApplyAsync(company, document, original, Math.Min(document.Total, original.Outstanding),
                     AllocationService.Later(document.Date, original.Date), ct);
@@ -235,6 +235,8 @@ public sealed class TradeDocumentService(
     {
         if (kind == TradeDocumentKind.CreditNote && ledger == TradeLedger.Receivables && originalId is null)
             throw new DomainException("validation", "A sales credit note must name the invoice it corrects.");
+        if (kind == TradeDocumentKind.DebitNote && ledger == TradeLedger.Receivables && originalId is null)
+            throw new DomainException("validation", "A sales debit note must name the invoice it adds to.");
         if (originalId is not { } id) return;
 
         var original = await db.TradeDocuments.AsNoTracking().SingleOrDefaultAsync(d => d.Id == id && d.CompanyId == companyId && d.Ledger == ledger, ct)
@@ -249,7 +251,7 @@ public sealed class TradeDocumentService(
         if (original.Status != DocumentStatus.Posted)
             throw new DomainException("validation", $"The original document {original.Number} is {original.Status.ToString().ToLowerInvariant()}.");
         var credited = await db.TradeDocuments.AsNoTracking()
-            .Where(d => d.OriginalDocumentId == original.Id && d.Status == DocumentStatus.Posted && d.Id != creditNote.Id)
+            .Where(d => d.OriginalDocumentId == original.Id && d.Kind == TradeDocumentKind.CreditNote && d.Status == DocumentStatus.Posted && d.Id != creditNote.Id)
             .SumAsync(d => d.Total, ct);
         if (credited + creditNote.Total > original.Total)
             throw new DomainException("credit_exceeds_original",
@@ -291,8 +293,10 @@ public sealed class TradeDocumentService(
     internal static string Link(TradeDocument d) => (d.Ledger, d.Kind) switch
     {
         (TradeLedger.Receivables, TradeDocumentKind.Invoice) => $"/sales-invoices/{d.Id}",
+        (TradeLedger.Receivables, TradeDocumentKind.DebitNote) => $"/sales-debit-notes/{d.Id}",
         (TradeLedger.Receivables, _) => $"/sales-credit-notes/{d.Id}",
         (TradeLedger.Payables, TradeDocumentKind.Invoice) => $"/bills/{d.Id}",
+        (TradeLedger.Payables, TradeDocumentKind.DebitNote) => $"/supplier-debit-notes/{d.Id}",
         _ => $"/supplier-credit-notes/{d.Id}",
     };
 }

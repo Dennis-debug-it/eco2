@@ -109,6 +109,24 @@ public sealed class FixedAsset : ITenantOwned
     /// <summary>The supplier bill the asset was bought on, when its cost was posted there.</summary>
     public Guid? SourceDocumentId { get; private set; }
 
+    /// <summary>The label fixed to the asset (barcode or QR code), unique in the company, for physical verification.</summary>
+    public string? TagNumber { get; private set; }
+
+    /// <summary>Free labels for grouping and search, such as "IT", "leased" or "insured".</summary>
+    public List<string> Tags { get; private set; } = [];
+
+    /// <summary>Tags are descriptive, not financial, so they can change at any status.</summary>
+    public void SetTags(string? tagNumber, IEnumerable<string>? tags)
+    {
+        var number = string.IsNullOrWhiteSpace(tagNumber) ? null : tagNumber.Trim();
+        if (number is { Length: > 50 }) throw new DomainException("validation", "An asset tag number has at most 50 characters.");
+        var list = (tags ?? []).Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (list.Count > 20 || list.Any(t => t.Length > 50))
+            throw new DomainException("validation", "An asset has at most 20 tags of up to 50 characters each.");
+        TagNumber = number;
+        Tags = list;
+    }
+
     public string CreatedBy { get; private set; } = null!;
     public DateTimeOffset CreatedAt { get; private set; }
     public uint Version { get; private set; }

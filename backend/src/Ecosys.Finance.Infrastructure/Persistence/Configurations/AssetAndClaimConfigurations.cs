@@ -39,6 +39,9 @@ internal sealed class FixedAssetConfiguration : IEntityTypeConfiguration<FixedAs
         b.Property(x => x.Name).HasMaxLength(200);
         b.Property(x => x.Description).HasMaxLength(1000);
         b.Property(x => x.SerialNumber).HasMaxLength(100);
+        b.Property(x => x.TagNumber).HasMaxLength(50);
+        b.HasIndex(x => new { x.CompanyId, x.TagNumber }).IsUnique().HasFilter("tag_number IS NOT NULL");
+        b.HasIndex(x => x.Tags).HasMethod("gin");
         b.Property(x => x.Location).HasMaxLength(200);
         b.Property(x => x.CustodianUserId).HasMaxLength(100);
         b.Property(x => x.CreatedBy).HasMaxLength(100);

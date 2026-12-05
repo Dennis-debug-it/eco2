@@ -37,7 +37,8 @@ public static class EtimsPayload
             invoiceNumber,
             original?.EtimsInvoiceNumber,
             document.Number!,
-            document.Kind == TradeDocumentKind.Invoice ? "S" : "R",
+            // A debit note is a further sale referencing the original invoice; a credit note is a refund (R).
+            document.Kind == TradeDocumentKind.CreditNote ? "R" : "S",
             customer.TaxPin,
             customer.Name,
             document.Date.ToString("yyyyMMdd", CultureInfo.InvariantCulture),

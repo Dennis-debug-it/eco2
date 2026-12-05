@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<PeriodService>();
         services.AddScoped<JournalLineResolver>();
         services.AddScoped<JournalService>();
+        services.AddScoped<Services.Ledger.JournalSourceLocator>();
         services.AddScoped<DocumentNumbering>();
         services.AddScoped<ApprovalPolicy>();
         services.AddScoped<PostingEngine>();

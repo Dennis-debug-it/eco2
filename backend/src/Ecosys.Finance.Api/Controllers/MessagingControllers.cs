@@ -193,6 +193,11 @@ public sealed class CustomerMessagesController(ReminderService reminders) : Cont
     public async Task<EmailResponse> SendCreditNote(Guid companyId, Guid documentId, SendDocumentRequest request, CancellationToken ct) =>
         EmailResponse.From(await reminders.SendInvoiceAsync(companyId, documentId, request.To, ct));
 
+    [HttpPost("sales-debit-notes/{documentId:guid}/send")]
+    [Authorize(Permissions.ReceivablesManage)]
+    public async Task<EmailResponse> SendDebitNote(Guid companyId, Guid documentId, SendDocumentRequest request, CancellationToken ct) =>
+        EmailResponse.From(await reminders.SendInvoiceAsync(companyId, documentId, request.To, ct));
+
     [HttpPost("customers/{customerId:guid}/send-statement")]
     [Authorize(Permissions.ReceivablesManage)]
     public async Task<EmailResponse> SendStatement(Guid companyId, Guid customerId, SendStatementRequest request, CancellationToken ct) =>

@@ -41,13 +41,13 @@ public sealed class TradeDocument : ITenantOwned
         DateTimeOffset now)
     {
         party.EnsureActive();
-        var due = dueDate ?? (kind == TradeDocumentKind.Invoice ? party.DueDate(date) : date);
+        var due = dueDate ?? (kind.IsCharge() ? party.DueDate(date) : date);
         if (due < date)
             throw new DomainException("validation", "The due date cannot be before the document date.");
         if (exchangeRate <= 0)
             throw new DomainException("validation", "Exchange rate must be greater than zero.");
         if (kind == TradeDocumentKind.Invoice && originalDocumentId is not null)
-            throw new DomainException("validation", "Only a credit note refers to an original document.");
+            throw new DomainException("validation", "Only a credit or debit note refers to an original document.");
 
         return new TradeDocument
         {
@@ -146,7 +146,7 @@ public sealed class TradeDocument : ITenantOwned
     public void UpdateHeader(DateOnly date, DateOnly? dueDate, decimal exchangeRate, string? reference, string? description, int paymentTermsDays)
     {
         EnsureDraft();
-        var due = dueDate ?? (Kind == TradeDocumentKind.Invoice ? date.AddDays(paymentTermsDays) : date);
+        var due = dueDate ?? (Kind.IsCharge() ? date.AddDays(paymentTermsDays) : date);
         if (due < date)
             throw new DomainException("validation", "The due date cannot be before the document date.");
         if (exchangeRate <= 0)

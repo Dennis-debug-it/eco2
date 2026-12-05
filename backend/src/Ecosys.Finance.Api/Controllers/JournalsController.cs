@@ -33,6 +33,13 @@ public sealed class JournalsController(JournalService journals, PostingEngine po
     public async Task<JournalResponse> Get(Guid companyId, Guid journalId, CancellationToken ct) =>
         JournalResponse.From(await journals.GetAsync(companyId, journalId, ct));
 
+    /// <summary>The record the journal came from (invoice, payment, asset, claim…), for drill-down. 204 for manual journals.</summary>
+    [HttpGet("{journalId:guid}/source")]
+    [Authorize(Permissions.LedgerView)]
+    public async Task<ActionResult<Infrastructure.Services.Ledger.JournalSource>> Source(Guid companyId, Guid journalId,
+        [FromServices] Infrastructure.Services.Ledger.JournalSourceLocator locator, CancellationToken ct) =>
+        await locator.FindAsync(companyId, journalId, ct) is { } source ? source : NoContent();
+
     [HttpPost]
     [Authorize(Permissions.JournalsCreate)]
     public async Task<ActionResult<JournalResponse>> CreateDraft(Guid companyId, JournalDraftRequest request, CancellationToken ct)

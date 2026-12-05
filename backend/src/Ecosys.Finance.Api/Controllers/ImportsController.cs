@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.Text;
 using Ecosys.Finance.Api.Auth;
 using Ecosys.Finance.Domain.Common;
@@ -25,6 +26,7 @@ public sealed record ImportBatchResponse(
 [ApiController]
 [Route("api/v1/companies/{companyId:guid}/imports")]
 [Authorize(Permissions.MigrationManage)]
+[EnableRateLimiting(RateLimits.Heavy)]
 public sealed class ImportsController(ImportService imports) : ControllerBase
 {
     /// <summary>An empty CSV file with the column headings for a kind of import.</summary>

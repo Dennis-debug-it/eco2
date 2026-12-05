@@ -213,7 +213,7 @@ public sealed class MpesaService(
         if (string.IsNullOrEmpty(reference)) return (null, []);
 
         var invoice = await db.TradeDocuments.AsNoTracking().SingleOrDefaultAsync(d => d.CompanyId == companyId && d.Ledger == TradeLedger.Receivables
-            && d.Kind == TradeDocumentKind.Invoice && d.Status == DocumentStatus.Posted && d.Number == reference, ct);
+            && d.Kind != TradeDocumentKind.CreditNote && d.Status == DocumentStatus.Posted && d.Number == reference, ct);
         var customer = invoice is not null
             ? await db.Parties.AsNoTracking().SingleAsync(p => p.Id == invoice.PartyId, ct)
             : await db.Parties.AsNoTracking().SingleOrDefaultAsync(p => p.CompanyId == companyId && p.Ledger == TradeLedger.Receivables && p.Code == reference, ct);
@@ -225,7 +225,7 @@ public sealed class MpesaService(
     private async Task<IReadOnlyList<AllocationLineRequest>> OldestFirstAsync(Guid companyId, Guid customerId, decimal amount, CancellationToken ct, Guid? first = null)
     {
         var open = await db.TradeDocuments.AsNoTracking()
-            .Where(d => d.CompanyId == companyId && d.PartyId == customerId && d.Kind == TradeDocumentKind.Invoice
+            .Where(d => d.CompanyId == companyId && d.PartyId == customerId && d.Kind != TradeDocumentKind.CreditNote
                 && d.Status == DocumentStatus.Posted && d.AllocatedAmount < d.Total)
             .Select(d => new { d.Id, d.DueDate, d.Date, Outstanding = d.Total - d.AllocatedAmount })
             .ToListAsync(ct);

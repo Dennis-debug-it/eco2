@@ -165,7 +165,7 @@ export interface TradeLine {
 export interface TradeDocument {
   id: Guid;
   ledger: TradeLedger;
-  kind: "Invoice" | "CreditNote";
+  kind: "Invoice" | "CreditNote" | "DebitNote";
   partyId: Guid;
   status: DocumentStatus;
   number: string | null;

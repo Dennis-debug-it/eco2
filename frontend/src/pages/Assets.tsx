@@ -12,6 +12,12 @@ import { AmountInput, Badge, Button, Card, ErrorMessage, Field, Input, PageHeade
 import { date, dateTime, humanize, money, parseAmount, today } from "../lib/format";
 import { Info } from "./Journals";
 
+const splitTags = (text: string): string[] =>
+  text
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+
 type DepreciationMethod = "StraightLine" | "ReducingBalance" | "None";
 type AssetStatus = "Draft" | "Active" | "Disposed";
 
@@ -67,6 +73,8 @@ interface FixedAsset {
   disposalGain: number | null;
   acquisitionJournalId: string | null;
   sourceDocumentId: string | null;
+  tagNumber: string | null;
+  tags: string[];
   createdBy: string;
   createdAt: string;
 }
@@ -259,8 +267,9 @@ export function FixedAssets() {
   const { can } = useSession();
   const [status, setStatus] = useState<AssetStatus | "">("");
   const [categoryId, setCategoryId] = useState("");
+  const [tag, setTag] = useState("");
   const categories = useCategories();
-  const list = useCompanyQuery<FixedAsset[]>("fixed-assets", "/fixed-assets", { status: status || undefined, categoryId: categoryId || undefined });
+  const list = useCompanyQuery<FixedAsset[]>("fixed-assets", "/fixed-assets", { status: status || undefined, categoryId: categoryId || undefined, tag: tag.trim() || undefined });
   const categoryMap = byId(categories.data);
 
   return (
@@ -270,6 +279,7 @@ export function FixedAssets() {
         description="Register assets in draft, then capitalise them to assign a number and start depreciation."
         actions={
           <>
+            <Input aria-label="Tag" className="w-40" placeholder="Tag or label" value={tag} onChange={(e) => setTag(e.target.value)} />
             <Select aria-label="Category" className="w-44" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
               <option value="">All categories</option>
               {(categories.data ?? []).map((c) => (
@@ -298,6 +308,7 @@ export function FixedAssets() {
             columns={[
               { header: "Number", cell: (a) => a.number ?? <span className="text-slate-400">Draft</span> },
               { header: "Name", cell: (a) => a.name },
+              { header: "Tag", cell: (a) => a.tagNumber },
               { header: "Category", cell: (a) => categoryMap.get(a.categoryId)?.name },
               { header: "In use from", cell: (a) => date(a.inServiceDate) },
               { header: "Location", cell: (a) => a.location },
@@ -331,6 +342,8 @@ function AssetEditor({ existing }: { existing?: FixedAsset }) {
     name: existing?.name ?? "",
     description: existing?.description ?? "",
     serialNumber: existing?.serialNumber ?? "",
+    tagNumber: existing?.tagNumber ?? "",
+    tags: existing?.tags.join(", ") ?? "",
     acquisitionDate: existing?.acquisitionDate ?? today(),
     inServiceDate: existing?.inServiceDate ?? today(),
     cost: existing ? String(existing.cost) : "",
@@ -362,6 +375,8 @@ function AssetEditor({ existing }: { existing?: FixedAsset }) {
         cost: parseAmount(f.cost),
         description: f.description || null,
         serialNumber: f.serialNumber || null,
+        tagNumber: f.tagNumber || null,
+        tags: splitTags(f.tags),
         branchId: f.branchId || null,
         costCentreId: f.costCentreId || null,
         departmentId: f.departmentId || null,
@@ -420,6 +435,8 @@ function AssetEditor({ existing }: { existing?: FixedAsset }) {
               {(id) => <Input id={id} value={f.name} onChange={(e) => set({ name: e.target.value })} required />}
             </Field>
             <Field label="Serial number">{(id) => <Input id={id} value={f.serialNumber} onChange={(e) => set({ serialNumber: e.target.value })} />}</Field>
+            <Field label="Asset tag" hint="The barcode or QR label fixed to the asset">{(id) => <Input id={id} value={f.tagNumber} onChange={(e) => set({ tagNumber: e.target.value })} />}</Field>
+            <Field label="Labels" hint="Comma separated, for grouping">{(id) => <Input id={id} value={f.tags} onChange={(e) => set({ tags: e.target.value })} />}</Field>
             <Field label="Acquired">{(id) => <Input id={id} type="date" value={f.acquisitionDate} onChange={(e) => set({ acquisitionDate: e.target.value })} required />}</Field>
             <Field label="In use from">{(id) => <Input id={id} type="date" value={f.inServiceDate} onChange={(e) => set({ inServiceDate: e.target.value })} required />}</Field>
             <Field label="Cost">{(id) => <AmountInput id={id} value={f.cost} onChange={(e) => set({ cost: e.target.value })} required />}</Field>
@@ -502,6 +519,39 @@ function AssetEditor({ existing }: { existing?: FixedAsset }) {
   );
 }
 
+/** Tags change on an asset in any state: labels get replaced in the field without touching the books. */
+function AssetTagsForm({ asset, onDone }: { asset: FixedAsset; onDone: () => void }) {
+  const path = useCompanyPath();
+  const [tagNumber, setTagNumber] = useState(asset.tagNumber ?? "");
+  const [tags, setTags] = useState(asset.tags.join(", "));
+  const save = useAction(() => api.put(path(`/fixed-assets/${asset.id}/tags`), { tagNumber: tagNumber || null, tags: splitTags(tags) }), onDone);
+  return (
+    <Card title="Asset tag and labels" className="mb-6">
+      <form
+        className="grid gap-4 sm:grid-cols-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <Field label="Asset tag">{(id) => <Input id={id} value={tagNumber} onChange={(e) => setTagNumber(e.target.value)} />}</Field>
+        <Field label="Labels" hint="Comma separated">{(id) => <Input id={id} value={tags} onChange={(e) => setTags(e.target.value)} />}</Field>
+        <div className="flex items-end gap-2">
+          <Button type="submit" busy={save.isPending}>
+            Save
+          </Button>
+          <Button variant="secondary" onClick={onDone}>
+            Cancel
+          </Button>
+        </div>
+        <div className="sm:col-span-3">
+          <ErrorMessage error={save.error} />
+        </div>
+      </form>
+    </Card>
+  );
+}
+
 type AssetAction = "capitalise" | "revalue" | "impair" | "transfer" | "dispose";
 
 export function FixedAssetDetail() {
@@ -516,6 +566,7 @@ export function FixedAssetDetail() {
   const asset = useCompanyQuery<FixedAsset>("fixed-asset", `/fixed-assets/${id}`);
   const history = useCompanyQuery<AssetEvent[]>("fixed-asset-history", `/fixed-assets/${id}/history`);
   const [action, setAction] = useState<AssetAction | null>(null);
+  const [tagging, setTagging] = useState(false);
   const remove = useAction(() => api.delete(path(`/fixed-assets/${id}`)), () => navigate(`/c/${companyId}/fixed-assets`));
   const manage = can(Permission.AssetsManage);
 
@@ -540,6 +591,11 @@ export function FixedAssetDetail() {
                       <Button onClick={() => setAction("capitalise")}>Capitalise…</Button>
                     </>
                   )}
+                  {a.status !== "Draft" && (
+                    <Button variant="secondary" onClick={() => setTagging(!tagging)}>
+                      Tags…
+                    </Button>
+                  )}
                   {a.status === "Active" &&
                     (["transfer", "revalue", "impair", "dispose"] as AssetAction[]).map((x) => (
                       <Button key={x} variant={x === "dispose" ? "danger" : "secondary"} onClick={() => setAction(action === x ? null : x)}>
@@ -552,6 +608,7 @@ export function FixedAssetDetail() {
           />
           <ErrorMessage error={remove.error} />
           {action && <AssetActionForm key={action} asset={a} action={action} onDone={() => setAction(null)} />}
+          {tagging && <AssetTagsForm asset={a} onDone={() => setTagging(false)} />}
           <div className="mb-6 grid gap-4 sm:grid-cols-5">
             <Stat label="Cost" value={money(a.cost)} />
             <Stat label="Accumulated depreciation" value={money(a.accumulatedDepreciation)} />
@@ -570,6 +627,8 @@ export function FixedAssetDetail() {
             <Info label="Depreciated through" value={a.depreciatedThrough ? `${date(a.depreciatedThrough)} (${a.monthsDepreciated} months)` : null} />
             <Info label="Residual value" value={money(a.residualValue)} />
             <Info label="Serial number" value={a.serialNumber} />
+            <Info label="Asset tag" value={a.tagNumber} />
+            <Info label="Labels" value={a.tags.length ? a.tags.join(", ") : null} />
             <Info label="Location" value={a.location} />
             <Info label="Branch" value={a.branchId ? branches.get(a.branchId)?.name : null} />
             {dimensionTypes.map((t) => (a[t.key] ? <Info key={t.type} label={t.label} value={dimensionLabel(dims.data, a[t.key])} /> : null))}

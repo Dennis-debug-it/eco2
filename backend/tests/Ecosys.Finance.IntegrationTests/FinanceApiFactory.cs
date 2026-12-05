@@ -40,13 +40,20 @@ public sealed class FinanceApiFactory : WebApplicationFactory<Program>
     /// <summary>Replaces services before the host starts, for example the KRA eTIMS client.</summary>
     public Action<Microsoft.Extensions.DependencyInjection.IServiceCollection>? ConfigureTestServices { get; init; }
 
+    /// <summary>Configuration overrides applied after the test defaults.</summary>
+    public IDictionary<string, string> Settings { get; } = new Dictionary<string, string>();
+
     /// <summary>Connects as the table owner, bypassing row-level security. For setup and integrity tests only.</summary>
     public string AdminConnectionString { get; }
 
     /// <summary>Connects as the restricted app role, like the API.</summary>
     public string ConnectionString { get; }
 
-    private static void EnsureAppRole()
+    private static readonly Lazy<bool> AppRoleReady = new(CreateAppRole, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    private static void EnsureAppRole() => _ = AppRoleReady.Value;
+
+    private static bool CreateAppRole()
     {
         using var connection = new NpgsqlConnection(ServerConnection);
         connection.Open();
@@ -54,10 +61,13 @@ public sealed class FinanceApiFactory : WebApplicationFactory<Program>
             DO $$
             BEGIN
                 CREATE ROLE {Ecosys.Finance.Infrastructure.Persistence.TenantSecurity.AppRole} LOGIN PASSWORD '{AppRolePassword}';
-            EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+            EXCEPTION WHEN duplicate_object OR unique_violation THEN
+                -- The role is shared with a local development API, which may have set another password.
+                ALTER ROLE {Ecosys.Finance.Infrastructure.Persistence.TenantSecurity.AppRole} LOGIN PASSWORD '{AppRolePassword}';
             END $$;
             """, connection);
         command.ExecuteNonQuery();
+        return true;
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -70,7 +80,9 @@ public sealed class FinanceApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Auth:SigningKey", SigningKey);
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("BackgroundJobs:Enabled", "false");
+        builder.UseSetting("RateLimiting:Enabled", "false");
         builder.UseSetting("Entitlements:DefaultEdition", "Enterprise");
+        foreach (var (key, value) in Settings) builder.UseSetting(key, value);
         if (ConfigureTestServices is { } configure) builder.ConfigureTestServices(configure);
     }
 

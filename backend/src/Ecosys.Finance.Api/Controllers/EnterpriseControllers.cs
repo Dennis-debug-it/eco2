@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using Ecosys.Finance.Api.Auth;
 using Ecosys.Finance.Domain.Group;
 using Ecosys.Finance.Domain.Integration;
@@ -198,6 +199,7 @@ public sealed class ConsolidationController(ConsolidationService service) : Cont
     }
 
     /// <summary>The consolidated trial balance and summary for the period; balance sheet items are at the end date.</summary>
+    [EnableRateLimiting(RateLimits.Heavy)]
     [HttpGet("{id:guid}/consolidation")]
     [Authorize(Permissions.LedgerView)]
     public Task<Consolidation> Consolidate(Guid id, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>

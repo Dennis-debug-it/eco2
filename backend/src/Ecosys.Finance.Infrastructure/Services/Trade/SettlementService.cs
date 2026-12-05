@@ -131,7 +131,7 @@ public sealed class SettlementService(
         var currency = bank.CurrencyCode ?? company.BaseCurrency;
 
         var query = db.TradeDocuments.AsNoTracking().Where(d => d.CompanyId == companyId && d.Ledger == TradeLedger.Payables
-            && d.Kind == TradeDocumentKind.Invoice && d.Status == DocumentStatus.Posted && d.AllocatedAmount < d.Total
+            && d.Kind != TradeDocumentKind.CreditNote && d.Status == DocumentStatus.Posted && d.AllocatedAmount < d.Total
             && d.DueDate <= request.DueOnOrBefore && d.CurrencyCode == currency);
         if (request.SupplierIds is { Count: > 0 } ids) query = query.Where(d => ids.Contains(d.PartyId));
         var due = await query.OrderBy(d => d.DueDate).ToListAsync(ct);
@@ -207,7 +207,7 @@ public sealed class SettlementService(
         foreach (var a in planned)
         {
             var target = targets.TryGetValue(a.DocumentId, out var t) ? t : throw new NotFoundException("Document", a.DocumentId);
-            if (target.Ledger != ledger || target.PartyId != party.Id || target.Kind != TradeDocumentKind.Invoice || target.Status != DocumentStatus.Posted)
+            if (target.Ledger != ledger || target.PartyId != party.Id || target.Kind == TradeDocumentKind.CreditNote || target.Status != DocumentStatus.Posted)
                 throw new DomainException("validation", $"Document {target.Number ?? target.Id.ToString()} is not an open {(ledger == TradeLedger.Receivables ? "invoice" : "bill")} of {party.Code}.");
             if (a.Amount > target.Outstanding)
                 throw new DomainException("over_allocation", $"{a.Amount} is more than the {target.Outstanding} outstanding on {target.Number}.");

@@ -9,7 +9,9 @@ internal static class TradeNaming
     {
         (TradeLedger.Receivables, TradeDocumentKind.Invoice) => DocumentNumbering.SalesInvoice,
         (TradeLedger.Receivables, TradeDocumentKind.CreditNote) => DocumentNumbering.SalesCreditNote,
+        (TradeLedger.Receivables, TradeDocumentKind.DebitNote) => DocumentNumbering.SalesDebitNote,
         (TradeLedger.Payables, TradeDocumentKind.Invoice) => DocumentNumbering.SupplierBill,
+        (TradeLedger.Payables, TradeDocumentKind.DebitNote) => DocumentNumbering.SupplierDebitNote,
         _ => DocumentNumbering.SupplierCreditNote,
     };
 
@@ -20,7 +22,9 @@ internal static class TradeNaming
     {
         (TradeLedger.Receivables, TradeDocumentKind.Invoice) => "Sales invoice",
         (TradeLedger.Receivables, TradeDocumentKind.CreditNote) => "Sales credit note",
+        (TradeLedger.Receivables, TradeDocumentKind.DebitNote) => "Sales debit note",
         (TradeLedger.Payables, TradeDocumentKind.Invoice) => "Supplier bill",
+        (TradeLedger.Payables, TradeDocumentKind.DebitNote) => "Supplier debit note",
         _ => "Supplier credit note",
     };
 

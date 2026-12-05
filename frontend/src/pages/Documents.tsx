@@ -12,7 +12,7 @@ import { Table } from "../components/Table";
 import { AmountInput, Badge, Button, Card, ErrorMessage, Field, Input, PageHeader, QueryState, Select, StatusBadge } from "../components/ui";
 import { date, money, parseAmount, sum, today } from "../lib/format";
 import { Info, Pager } from "./Journals";
-import { type DocumentType, documentType, partyResource } from "./trade";
+import { type DocumentType, documentType, isCharge, partyResource } from "./trade";
 
 export function Documents({ type }: { type: DocumentType }) {
   const companyId = useCompanyId();
@@ -67,7 +67,7 @@ export function Documents({ type }: { type: DocumentType }) {
                 { header: "Date", cell: (d) => date(d.date) },
                 { header: type.ledger === "Receivables" ? "Customer" : "Supplier", cell: (d) => partyMap.get(d.partyId)?.name },
                 { header: "Reference", cell: (d) => d.reference },
-                { header: "Due", cell: (d) => (type.kind === "Invoice" ? date(d.dueDate) : "") },
+                { header: "Due", cell: (d) => (isCharge(type.kind) ? date(d.dueDate) : "") },
                 { header: "Total", align: "right", cell: (d) => `${d.currencyCode} ${money(d.total)}` },
                 { header: "Outstanding", align: "right", cell: (d) => (d.status === "Posted" ? money(d.outstanding) : "") },
                 {
@@ -139,7 +139,7 @@ export function DocumentForm({ type }: { type: DocumentType }) {
     "originals",
     `/${documentType(type.ledger, "Invoice").resource}`,
     { partyId: header.partyId, status: "Posted", pageSize: 200 },
-    type.kind === "CreditNote" && !!header.partyId,
+    type.kind !== "Invoice" && !!header.partyId,
   );
   const taxMap = byId(taxes.data);
   const amounts = lines.map((l) => lineAmounts(l, rateOn(taxMap.get(l.taxCodeId), header.date)));
@@ -189,12 +189,13 @@ export function DocumentForm({ type }: { type: DocumentType }) {
               {(id) => <PartySelect id={id} ledger={type.ledger} value={header.partyId} onChange={(v) => setHeader({ ...header, partyId: v, originalDocumentId: "" })} required />}
             </Field>
             <Field label="Date">{(id) => <Input id={id} type="date" value={header.date} onChange={(e) => setHeader({ ...header, date: e.target.value })} required />}</Field>
-            {type.kind === "Invoice" ? (
+            {isCharge(type.kind) && (
               <Field label="Due date" hint="Blank for the payment terms">
                 {(id) => <Input id={id} type="date" value={header.dueDate} onChange={(e) => setHeader({ ...header, dueDate: e.target.value })} />}
               </Field>
-            ) : (
-              <Field label={revenue ? "Invoice corrected" : "Bill corrected"}>
+            )}
+            {type.kind !== "Invoice" && (
+              <Field label={type.kind === "DebitNote" ? (revenue ? "Invoice added to" : "Bill added to") : revenue ? "Invoice corrected" : "Bill corrected"}>
                 {(id) => (
                   <Select id={id} value={header.originalDocumentId} onChange={(e) => setHeader({ ...header, originalDocumentId: e.target.value })} required={revenue}>
                     <option value="">{revenue ? "Choose the invoice" : "None"}</option>
@@ -208,7 +209,7 @@ export function DocumentForm({ type }: { type: DocumentType }) {
               </Field>
             )}
             <Field label={revenue ? "Customer reference (order number)" : "Supplier's invoice number"} className="sm:col-span-2">
-              {(id) => <Input id={id} value={header.reference} onChange={(e) => setHeader({ ...header, reference: e.target.value })} required={!revenue && type.kind === "Invoice"} />}
+              {(id) => <Input id={id} value={header.reference} onChange={(e) => setHeader({ ...header, reference: e.target.value })} required={!revenue && isCharge(type.kind)} />}
             </Field>
             <Field label="Description" className="sm:col-span-2">
               {(id) => <Input id={id} value={header.description} onChange={(e) => setHeader({ ...header, description: e.target.value })} />}
@@ -315,7 +316,7 @@ export function DocumentDetail({ type }: { type: DocumentType }) {
                   )}
                   {d.status === "Draft" && !payables && manage && (
                     <>
-                      {can(Permission.ReceivablesManage) && type.kind === "Invoice" && (
+                      {can(Permission.ReceivablesManage) && isCharge(type.kind) && (
                         <label className="flex items-center gap-1 text-xs text-slate-600">
                           <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} />
                           Override credit limit
@@ -343,7 +344,7 @@ export function DocumentDetail({ type }: { type: DocumentType }) {
                       )}
                     </>
                   )}
-                  {d.status === "Posted" && type.kind === "Invoice" && d.outstanding > 0 && (
+                  {d.status === "Posted" && isCharge(type.kind) && d.outstanding > 0 && (
                     <Button variant="secondary" onClick={() => navigate(`/c/${companyId}/${payables ? "payments" : "receipts"}/new?partyId=${d.partyId}`)}>
                       {payables ? "Pay" : "Receive payment"}
                     </Button>
@@ -351,6 +352,11 @@ export function DocumentDetail({ type }: { type: DocumentType }) {
                   {d.status === "Posted" && type.kind === "Invoice" && (
                     <Button variant="secondary" onClick={() => navigate(`/c/${companyId}/${documentType(type.ledger, "CreditNote").resource}/new?partyId=${d.partyId}&original=${d.id}`)}>
                       Credit note
+                    </Button>
+                  )}
+                  {d.status === "Posted" && type.kind === "Invoice" && (
+                    <Button variant="secondary" onClick={() => navigate(`/c/${companyId}/${documentType(type.ledger, "DebitNote").resource}/new?partyId=${d.partyId}&original=${d.id}`)}>
+                      Debit note
                     </Button>
                   )}
                   {d.status === "Posted" && !payables && manage && (
@@ -393,7 +399,7 @@ export function DocumentDetail({ type }: { type: DocumentType }) {
             <dl className="my-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
               <Info label="Status" value={<StatusBadge status={d.status} />} />
               <Info label="Date" value={date(d.date)} />
-              {type.kind === "Invoice" && <Info label="Due" value={date(d.dueDate)} />}
+              {isCharge(type.kind) && <Info label="Due" value={date(d.dueDate)} />}
               <Info label="Reference" value={d.reference} />
               <Info label="Currency" value={d.exchangeRate === 1 ? d.currencyCode : `${d.currencyCode} @ ${d.exchangeRate}`} />
               <Info label="Entered by" value={d.createdBy} />

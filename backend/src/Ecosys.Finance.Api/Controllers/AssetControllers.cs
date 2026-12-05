@@ -23,13 +23,13 @@ public sealed record FixedAssetResponse(
     string? Location, string? CustodianUserId, DepreciationMethod Method, int UsefulLifeMonths, decimal ReducingRatePercent, decimal ResidualValue,
     decimal Cost, decimal AccumulatedDepreciation, decimal AccumulatedImpairment, decimal CarryingAmount, decimal RevaluationSurplus,
     int MonthsDepreciated, DateOnly? DepreciatedThrough, decimal TaxCost, DateOnly? DisposalDate, decimal? DisposalProceeds, decimal? DisposalGain,
-    Guid? AcquisitionJournalId, Guid? SourceDocumentId, string CreatedBy, DateTimeOffset CreatedAt)
+    Guid? AcquisitionJournalId, Guid? SourceDocumentId, string CreatedBy, DateTimeOffset CreatedAt, string? TagNumber, IReadOnlyList<string> Tags)
 {
     public static FixedAssetResponse From(FixedAsset a) => new(a.Id, a.Number, a.CategoryId, a.Name, a.Description, a.SerialNumber, a.Status,
         a.AcquisitionDate, a.InServiceDate, a.BranchId, a.CostCentreId, a.DepartmentId, a.ProjectId, a.Location, a.CustodianUserId, a.Method,
         a.UsefulLifeMonths, a.ReducingRatePercent, a.ResidualValue, a.Cost, a.AccumulatedDepreciation, a.AccumulatedImpairment, a.CarryingAmount,
         a.RevaluationSurplus, a.MonthsDepreciated, a.DepreciatedThrough, a.TaxCost, a.DisposalDate, a.DisposalProceeds, a.DisposalGain,
-        a.AcquisitionJournalId, a.SourceDocumentId, a.CreatedBy, a.CreatedAt);
+        a.AcquisitionJournalId, a.SourceDocumentId, a.CreatedBy, a.CreatedAt, a.TagNumber, a.Tags);
 }
 
 public sealed record AssetEventResponse(Guid Id, AssetEventType Type, DateOnly Date, decimal CostChange, decimal DepreciationChange,
@@ -74,8 +74,20 @@ public sealed class FixedAssetsController(FixedAssetService service) : Controlle
     [HttpGet]
     [Authorize(Permissions.LedgerView)]
     public async Task<IEnumerable<FixedAssetResponse>> List(Guid companyId, CancellationToken ct, [FromQuery] AssetStatus? status = null,
-        [FromQuery] Guid? categoryId = null) =>
-        (await service.ListAsync(companyId, status, categoryId, ct)).Select(FixedAssetResponse.From);
+        [FromQuery] Guid? categoryId = null, [FromQuery] string? tag = null) =>
+        (await service.ListAsync(companyId, status, categoryId, ct, tag)).Select(FixedAssetResponse.From);
+
+    /// <summary>The asset carrying a tag number, for scanning during physical verification.</summary>
+    [HttpGet("by-tag/{tagNumber}")]
+    [Authorize(Permissions.LedgerView)]
+    public async Task<FixedAssetResponse> ByTag(Guid companyId, string tagNumber, CancellationToken ct) =>
+        FixedAssetResponse.From(await service.ByTagAsync(companyId, tagNumber, ct));
+
+    /// <summary>Tag number and tags change at any status: they are descriptive, not financial.</summary>
+    [HttpPut("{id:guid}/tags")]
+    [Authorize(Permissions.AssetsManage)]
+    public async Task<FixedAssetResponse> SetTags(Guid companyId, Guid id, AssetTagsRequest request, CancellationToken ct) =>
+        FixedAssetResponse.From(await service.SetTagsAsync(companyId, id, request, ct));
 
     [HttpGet("{id:guid}")]
     [Authorize(Permissions.LedgerView)]

@@ -185,6 +185,14 @@ export function JournalForm() {
   );
 }
 
+/** The document or process that posted a journal, for drill-down. */
+interface JournalSource {
+  entityType: string;
+  entityId: string;
+  label: string;
+  link: string;
+}
+
 export function JournalDetail() {
   const { journalId } = useParams();
   const path = useCompanyPath();
@@ -203,6 +211,11 @@ export function JournalDetail() {
     (r) => navigate(`/c/${companyId}/journals/${r.id}`),
   );
   const accountMap = byId(accounts.data);
+  const source = useQuery({
+    queryKey: ["journal-source", companyId, journalId],
+    queryFn: async () => (await api.get<JournalSource | undefined>(path(`/journals/${journalId}/source`))) ?? null,
+    enabled: journal.data?.status === "Posted",
+  });
 
   return (
     <QueryState query={journal}>
@@ -270,6 +283,16 @@ export function JournalDetail() {
               <Info label="Date" value={date(j.entryDate)} />
               <Info label="Reference" value={j.reference} />
               <Info label="Source" value={j.sourceSystem ? `${j.sourceSystem} ${j.sourceReference ?? ""}` : j.type} />
+              {source.data && (
+                <Info
+                  label="Posted from"
+                  value={
+                    <Link className="text-brand-700 hover:underline" to={`/c/${companyId}${source.data.link}`}>
+                      {source.data.label}
+                    </Link>
+                  }
+                />
+              )}
               <Info label="Entered by" value={j.createdBy} />
               <Info label="Submitted by" value={j.submittedBy} />
               <Info label="Posted by" value={j.postedBy ? `${j.postedBy}, ${dateTime(j.postedAt)}` : null} />
