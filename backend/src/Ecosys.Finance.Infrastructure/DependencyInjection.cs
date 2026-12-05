@@ -1,0 +1,35 @@
+using Ecosys.Finance.Infrastructure.Persistence;
+using Ecosys.Finance.Infrastructure.Reporting;
+using Ecosys.Finance.Infrastructure.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Ecosys.Finance.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddFinanceInfrastructure(this IServiceCollection services, string connectionString)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddDbContext<FinanceDbContext>(options => ConfigureDbContext(options, connectionString));
+
+        services.AddScoped<CompanyContext>();
+        services.AddScoped<SetupService>();
+        services.AddScoped<AccountService>();
+        services.AddScoped<PeriodService>();
+        services.AddScoped<JournalLineResolver>();
+        services.AddScoped<JournalService>();
+        services.AddScoped<PostingEngine>();
+        services.AddScoped<LedgerReports>();
+        return services;
+    }
+
+    public static void ConfigureDbContext(DbContextOptionsBuilder options, string connectionString) =>
+        options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .UseSnakeCaseNamingConvention()
+            // Every entity carries the same tenant filter, so required relationships cannot cross it.
+            .ConfigureWarnings(w => w.Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning));
+}

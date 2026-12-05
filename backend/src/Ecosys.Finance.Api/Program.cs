@@ -1,0 +1,72 @@
+using System.Text.Json.Serialization;
+using Ecosys.Finance.Api;
+using Ecosys.Finance.Api.Auth;
+using Ecosys.Finance.Api.Errors;
+using Ecosys.Finance.Infrastructure;
+using Ecosys.Finance.Infrastructure.Persistence;
+using Ecosys.Finance.Infrastructure.Tenancy;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("Finance")
+    ?? throw new InvalidOperationException("Set the connection string ConnectionStrings:Finance.");
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.AddFinanceInfrastructure(connectionString);
+builder.Services.AddFinanceAuth(builder.Configuration);
+
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ExceptionHandler>();
+builder.Services.AddOpenApi();
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy =>
+    policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
+
+// Behind Nginx: trust X-Forwarded-For and X-Forwarded-Proto from the proxy.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    if (builder.Configuration.GetValue<bool>("ReverseProxy:TrustAllProxies"))
+    {
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    }
+});
+
+var app = builder.Build();
+
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var options = scope.ServiceProvider.GetRequiredService<DbContextOptions<FinanceDbContext>>();
+    await using var db = new FinanceDbContext(options, new SystemUser(Guid.Empty, "migrator"), TimeProvider.System);
+    await db.Database.MigrateAsync();
+}
+
+app.UseForwardedHeaders();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapHealthChecks("/health").AllowAnonymous();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi().AllowAnonymous();
+    app.MapDevTokenEndpoint();
+}
+
+await app.RunAsync();
+
+/// <summary>Entry point, visible to the integration tests.</summary>
+public partial class Program;

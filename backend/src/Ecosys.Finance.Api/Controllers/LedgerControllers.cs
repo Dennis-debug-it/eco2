@@ -1,0 +1,83 @@
+using Ecosys.Finance.Api.Auth;
+using Ecosys.Finance.Api.Contracts;
+using Ecosys.Finance.Infrastructure.Reporting;
+using Ecosys.Finance.Infrastructure.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Ecosys.Finance.Api.Controllers;
+
+[ApiController]
+[Route("api/v1/companies/{companyId:guid}/accounts")]
+public sealed class AccountsController(AccountService accounts, LedgerReports reports) : ControllerBase
+{
+    [HttpGet]
+    [Authorize(Permissions.LedgerView)]
+    public async Task<IEnumerable<AccountResponse>> List(Guid companyId, [FromQuery] bool includeInactive, CancellationToken ct) =>
+        (await accounts.ListAsync(companyId, includeInactive, ct)).Select(AccountResponse.From);
+
+    [HttpGet("{accountId:guid}")]
+    [Authorize(Permissions.LedgerView)]
+    public async Task<AccountResponse> Get(Guid companyId, Guid accountId, CancellationToken ct) =>
+        AccountResponse.From(await accounts.GetAsync(companyId, accountId, ct));
+
+    [HttpPost]
+    [Authorize(Permissions.AccountsManage)]
+    public async Task<ActionResult<AccountResponse>> Create(Guid companyId, CreateAccountRequest request, CancellationToken ct)
+    {
+        var account = await accounts.CreateAsync(companyId, request, ct);
+        return CreatedAtAction(nameof(Get), new { companyId, accountId = account.Id }, AccountResponse.From(account));
+    }
+
+    [HttpPut("{accountId:guid}")]
+    [Authorize(Permissions.AccountsManage)]
+    public async Task<AccountResponse> Update(Guid companyId, Guid accountId, UpdateAccountRequest request, CancellationToken ct) =>
+        AccountResponse.From(await accounts.UpdateAsync(companyId, accountId, request, ct));
+
+    /// <summary>Postings on one account with running balance, linked to their journals.</summary>
+    [HttpGet("{accountId:guid}/ledger")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<AccountLedger> Ledger(Guid companyId, Guid accountId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        reports.AccountLedgerAsync(companyId, accountId, from, to, ct);
+}
+
+[ApiController]
+[Route("api/v1/companies/{companyId:guid}")]
+public sealed class PeriodsController(PeriodService periods) : ControllerBase
+{
+    [HttpGet("fiscal-years")]
+    [Authorize(Permissions.LedgerView)]
+    public async Task<IEnumerable<FiscalYearResponse>> ListYears(Guid companyId, CancellationToken ct) =>
+        (await periods.ListFiscalYearsAsync(companyId, ct)).Select(FiscalYearResponse.From);
+
+    [HttpPost("fiscal-years")]
+    [Authorize(Permissions.SetupManage)]
+    public async Task<ActionResult<FiscalYearResponse>> CreateYear(Guid companyId, CreateFiscalYearRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, FiscalYearResponse.From(await periods.CreateFiscalYearAsync(companyId, request, ct)));
+
+    [HttpPost("periods/{periodId:guid}/close")]
+    [Authorize(Permissions.PeriodsClose)]
+    public async Task<PeriodResponse> Close(Guid companyId, Guid periodId, PeriodStatusRequest? request, CancellationToken ct) =>
+        PeriodResponse.From(await periods.CloseAsync(companyId, periodId, request?.Reason, ct));
+
+    [HttpPost("periods/{periodId:guid}/reopen")]
+    [Authorize(Permissions.PeriodsReopen)]
+    public async Task<PeriodResponse> Reopen(Guid companyId, Guid periodId, PeriodStatusRequest request, CancellationToken ct) =>
+        PeriodResponse.From(await periods.ReopenAsync(companyId, periodId, request.Reason, ct));
+
+    [HttpGet("periods/{periodId:guid}/history")]
+    [Authorize(Permissions.LedgerView)]
+    public async Task<IEnumerable<PeriodStatusChangeResponse>> History(Guid companyId, Guid periodId, CancellationToken ct) =>
+        (await periods.HistoryAsync(companyId, periodId, ct)).Select(PeriodStatusChangeResponse.From);
+}
+
+[ApiController]
+[Route("api/v1/companies/{companyId:guid}/reports")]
+public sealed class ReportsController(LedgerReports reports) : ControllerBase
+{
+    /// <summary>Trial balance as at a date. With "from", movements are shown for that range too.</summary>
+    [HttpGet("trial-balance")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<TrialBalance> TrialBalance(Guid companyId, [FromQuery] DateOnly asOf, [FromQuery] DateOnly? from, CancellationToken ct) =>
+        reports.TrialBalanceAsync(companyId, asOf, from, ct);
+}
