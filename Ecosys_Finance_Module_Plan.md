@@ -168,6 +168,8 @@ The former open decisions are decided in [docs/decisions.md](docs/decisions.md).
 - **Money handling:** `numeric(19,4)` decimals, rounded half away from zero per currency.
 - **Journal numbering:** gap-free per company, series and fiscal year, assigned at posting under a row lock.
 - **Master data ownership:** CRM owns customers, Procurement suppliers, HRMIS employees, Inventory items; Finance owns the financial attributes and its own reference data.
+- **eTIMS:** outbox with backoff, one eTIMS number per invoice across retries, credit notes wait for their signed original.
+- **Web app sign-in:** OpenID Connect Authorization Code with PKCE against Ecosys authentication.
 
 ## Compliance
 

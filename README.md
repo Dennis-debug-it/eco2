@@ -4,12 +4,11 @@ Ecosys Finance: the financial management module of the Ecosys platform. See the 
 
 | Folder | Contents |
 |---|---|
-| [`backend/`](backend/README.md) | ASP.NET Core API, EF Core, PostgreSQL. General ledger and posting engine. |
+| [`backend/`](backend/README.md) | ASP.NET Core API, EF Core, PostgreSQL: the Essentials edition. |
+| [`frontend/`](frontend/README.md) | React web app. |
 | [`docs/`](docs/decisions.md) | Design decisions taken in the code. |
-| `deploy/` | Nginx configuration. |
+| `deploy/` | Nginx configuration: serves the web app and proxies `/api` to the API. |
 | `docker-compose.yml` | Local stack: PostgreSQL, API and Nginx. |
-
-The React front end is not started yet.
 
 ## Quick start
 
@@ -17,4 +16,4 @@ The React front end is not started yet.
 docker compose up -d --build
 ```
 
-The API is then at http://localhost:8080. Health check: http://localhost:8080/health. Getting a development token and making a first posting is described in [backend/README.md](backend/README.md#try-it).
+The web app and API are then at http://localhost:8080. Health check: http://localhost:8080/health. Getting a development token and making a first posting is described in [backend/README.md](backend/README.md#try-it).

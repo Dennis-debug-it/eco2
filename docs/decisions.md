@@ -147,4 +147,18 @@ Delegated approvals are Decided: a time-boxed delegation record, with the delega
 
 These rates are starting values that **must be confirmed by a tax adviser**. Each tax code keeps a rate history, so a legislative change is a new rate effective from a date, not an edit.
 
-eTIMS invoice transmission uses an outbox: invoices queue for signing, are retried with backoff, and are never submitted twice. The KRA client sits behind an interface. A stub serves development until KRA sandbox credentials and the current OSCU/VSCU specification are available.
+### KRA eTIMS
+
+**Implemented**, except the live KRA client (Designed).
+
+- Posting a sales invoice or credit note queues it in an outbox in the same transaction. A background job sends it to eTIMS and stores the receipt number and signature. A document is final for tax only once it is signed.
+- When eTIMS is unavailable, the job retries with exponential backoff. After repeated failures, or a rejection, the submission is flagged for attention; a user can then retry a failing one at once.
+- Each invoice keeps one eTIMS invoice number across every attempt. If eTIMS answers that the number was already received (for example, the earlier attempt timed out after KRA accepted it), the job fetches the existing signature instead, so a sale is never recorded twice. Each submission is locked while it is sent.
+- A credit note waits until its original invoice is signed, and carries that invoice's eTIMS number. Voiding a document that was never sent cancels its submission.
+- The KRA client sits behind an interface. A stub signs locally in development; the OSCU/VSCU client is built when KRA sandbox credentials and the current specification are available.
+
+## 15. Web app sign-in
+
+**Decided.** The web app signs in with OpenID Connect Authorization Code flow with PKCE against Ecosys authentication, as a public client with no secret. The access token is short-lived and kept in session storage; silent renewal uses refresh tokens with rotation. The API already validates tokens from `Auth:Authority`.
+
+Until Ecosys authentication is available, the app signs in through the Development token endpoint, which does not exist outside Development.

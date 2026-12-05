@@ -1,6 +1,14 @@
 # Ecosys Finance: back end
 
-ASP.NET Core 10 REST API with EF Core 10 and PostgreSQL 16. This first slice is the platform core and general ledger: companies, branches, currencies and rates, chart of accounts, fiscal years and periods, journals with maker-checker approval, the posting engine, reversals, the trial balance, account ledgers and the audit trail.
+ASP.NET Core 10 REST API with EF Core 10 and PostgreSQL 16. It covers the Essentials edition:
+
+- Platform core: tenants (isolated by PostgreSQL row-level security), companies, branches, currencies and rates, approval limits and the audit trail
+- General ledger: chart of accounts from a Kenyan template, fiscal years and periods with close, reopen and year-end close, journals with maker-checker approval, the posting engine, reversals, the trial balance, profit and loss, balance sheet and account ledgers
+- Accounts receivable and payable: customers and suppliers, invoices, bills, credit notes, receipts, payments and payment runs, allocations with realised exchange differences, statements, ageing and control-account reconciliation, credit limits, supplier bank detail changes under maker-checker
+- Tax: effective-dated tax codes, VAT, withholding VAT and withholding income tax
+- Cash and banking: bank and cash accounts, transfers, cashbook entries, statement import, matching and reconciliation, the cash position, and M-Pesa C2B receipts
+- KRA eTIMS: invoices and credit notes signed through an outbox, with retries and no duplicate submission
+- Data migration: staged CSV import of masters, open items and the opening trial balance
 
 Design decisions are recorded in [docs/decisions.md](../docs/decisions.md).
 
@@ -32,6 +40,17 @@ dotnet run --project src/Ecosys.Finance.Api
 
 In Development the API applies migrations on startup and serves the OpenAPI document at `/openapi/v1.json`.
 
+The web app is in [`frontend/`](../frontend/README.md). With the API running on port 8080, start it with `npm run dev` there.
+
+### Background jobs
+
+Two hosted services run in the API process unless `BackgroundJobs:Enabled` is `false`:
+
+- **eTIMS outbox**: sends queued invoices and credit notes to KRA, retrying with backoff. Until KRA sandbox credentials are available, `StubEtimsClient` signs locally; replace the `IEtimsClient` registration to go live.
+- **M-Pesa retry**: posts C2B payments that were stored but could not be posted when they arrived (a closed period, a missing setting, a database error).
+
+Run several API instances with the jobs enabled on one of them, or on all: each job locks an item's row before working on it, so nothing is processed twice.
+
 ## Test
 
 The integration tests create a temporary database per test class and drop it afterwards. They connect to localhost as `postgres` unless `ECOSYS_TEST_DB` says otherwise.
@@ -60,14 +79,23 @@ In production, set `Auth:Authority` to the Ecosys authentication server (OpenID 
 
 | Permission | Allows |
 |---|---|
-| `finance.ledger.view` | Read companies, accounts, journals and reports |
-| `finance.setup.manage` | Companies, branches, exchange rates, fiscal years |
+| `finance.ledger.view` | Read companies, accounts, journals, documents, banking and reports |
+| `finance.setup.manage` | Companies, branches, exchange rates, fiscal years, approval limits, M-Pesa endpoints |
 | `finance.accounts.manage` | Chart of accounts |
+| `finance.tax.manage` | Tax codes and rates, eTIMS settings and retries |
 | `finance.journals.create` | Create, edit, submit and delete draft journals |
 | `finance.journals.approve` | Post or return submitted journals |
 | `finance.journals.reverse` | Reverse posted journals |
 | `finance.periods.close` | Close periods |
 | `finance.periods.reopen` | Reopen periods |
+| `finance.yearend.close` | Close and reopen fiscal years |
+| `finance.receivables.manage` | Customers, sales invoices and credit notes, receipts and allocations |
+| `finance.receivables.credit-override` | Post a sales invoice over the customer's credit limit |
+| `finance.payables.manage` | Suppliers; prepare bills, credit notes, payments and payment runs |
+| `finance.payables.approve` | Approve and post supplier documents and payments; approve supplier bank detail changes |
+| `finance.cash.manage` | Bank accounts, transfers, cashbook entries, statement import and matching, M-Pesa review |
+| `finance.cash.reconcile` | Complete a bank reconciliation |
+| `finance.migration.manage` | Data migration imports |
 | `finance.postings.system` | Use the posting API (for integrations) |
 | `finance.audit.view` | Read the audit trail |
 
@@ -78,17 +106,32 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | Method and route | Purpose |
 |---|---|
 | `GET /currencies` | Currencies and their decimal places |
-| `GET, POST /companies`; `GET, PUT /companies/{id}` | Companies. `PUT` also sets the rounding account. |
+| `GET, POST /companies`; `GET, PUT /companies/{id}`; `PUT …/settings` | Companies, created from a chart template (`GET /companies/templates`). Settings name the control, retained earnings, exchange difference, suspense and rounding accounts, and withholding VAT agent status. |
 | `GET, POST …/branches`; `PUT …/branches/{id}` | Branches |
 | `GET, POST …/exchange-rates` | Stored rates into the base currency |
-| `GET, POST …/accounts`; `GET, PUT …/accounts/{id}` | Chart of accounts |
-| `GET …/accounts/{id}/ledger?from=&to=` | Account postings with running balance |
-| `GET, POST …/fiscal-years` | Fiscal years, created with monthly periods |
-| `POST …/periods/{id}/close`, `…/reopen`; `GET …/history` | Period control |
-| `GET, POST …/journals`; `GET, PUT, DELETE …/journals/{id}` | Manual journals |
-| `POST …/journals/{id}/submit`, `/return`, `/post`, `/reverse` | Approval and reversal |
+| `GET, PUT …/approval-limits`; `DELETE …/approval-limits/{id}` | Approval limits per user and document type |
+| `GET, POST …/tax-codes`; `PUT …/tax-codes/{id}`; `POST …/rates` | Tax codes with effective-dated rates |
+| `GET, POST …/accounts`; `GET, PUT …/accounts/{id}`; `GET …/ledger?from=&to=` | Chart of accounts and account postings |
+| `GET, POST …/fiscal-years`; `POST …/fiscal-years/{id}/close`, `/reopen` | Fiscal years with monthly periods; year-end close |
+| `POST …/periods/{id}/close`, `/reopen`; `GET …/history` | Period control |
+| `GET, POST …/journals`; `GET, PUT, DELETE …/journals/{id}`; `POST …/submit`, `/return`, `/post`, `/reverse` | Manual journals, approval and reversal |
 | `POST …/postings` | Posting API for sub-ledgers and Ecosys products. Idempotent by `idempotencyKey`. |
-| `GET …/reports/trial-balance?asOf=&from=` | Trial balance |
+| `…/customers`, `…/suppliers`: `GET, POST`; `GET, PUT /{id}`; `GET /{id}/statement` | Parties and statements |
+| `…/suppliers/{id}/bank-detail-changes`: `GET, POST`; `POST /{changeId}/approve`; `DELETE /{changeId}` | Supplier bank details under maker-checker |
+| `…/sales-invoices`, `…/sales-credit-notes`, `…/bills`, `…/supplier-credit-notes` | `GET, POST`; `GET, PUT, DELETE /{id}`; `POST /{id}/submit`, `/return`, `/post`, `/void`; `GET, POST /{id}/allocations` |
+| `…/receipts`, `…/payments` | `GET, POST`; `GET /{id}`; `POST /{id}/void`; `GET, POST /{id}/allocations`. Payments also `DELETE`, `/submit`, `/return`, `/post`. |
+| `POST …/payment-runs` | Draft payments for the bills due by a date |
+| `…/receivables`, `…/payables`: `GET /ageing`, `GET /reconciliation`, `POST /allocations/{id}/reverse` | Ageing, sub-ledger to control account reconciliation |
+| `…/bank-accounts`: `GET, POST`; `GET, PUT /{id}`; `GET /position` | Bank and cash accounts, cash position |
+| `…/bank-accounts/{id}/statements`, `/statement-lines`, `/auto-match`, `/{lineId}/match`, `/{lineId}/book` | Statement import (CSV) and matching |
+| `…/bank-accounts/{id}/reconciliation`; `GET, POST …/reconciliations` | Reconciliation preview and completion |
+| `GET, POST …/transfers`; `POST …/transfers/{id}/void` | Transfers between bank and cash accounts |
+| `GET, POST …/cashbook-entries`; `GET …/{id}`; `POST …/{id}/void` | Bank charges, petty cash and other direct entries |
+| `…/mpesa`: `GET, POST /endpoints`; `DELETE /endpoints/{id}`; `GET /transactions`; `POST /transactions/{id}/assign` | M-Pesa Paybill and Till, review queue |
+| `POST /mpesa/c2b/{secret}/validation`, `/confirmation` | Daraja C2B callbacks (no token; the secret is in the URL) |
+| `…/etims`: `GET, PUT /settings`; `GET /status`; `GET /submissions`; `POST /submissions/{id}/retry` | KRA eTIMS |
+| `…/imports`: `GET /templates/{kind}`; `POST ?kind=&openingDate=`; `GET`; `GET /{id}`; `POST /{id}/commit`, `/discard` | Data migration |
+| `GET …/reports/trial-balance?asOf=&from=`, `…/profit-and-loss?from=&to=`, `…/balance-sheet?asOf=` | Financial statements |
 | `GET /audit?entityType=&entityId=` | Audit trail |
 
 Errors are RFC 9457 problem responses with a stable `code`, such as `unbalanced`, `period_closed`, `segregation_of_duties`, `control_account` or `idempotency_key_reused`.
