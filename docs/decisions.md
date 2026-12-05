@@ -1,65 +1,151 @@
 # Design decisions
 
-The code takes a position on several of the plan's open decisions, because the general ledger could not be built without one. Each is marked **Adopted in code**: confirm it, or change it now while there is no production data.
+Every open decision from the [feature plan](../Ecosys_Finance_Module_Plan.md) is decided here, following common practice in established accounting systems. Each entry says what was decided, why, and how far the code implements it.
+
+Status values:
+
+- **Implemented**: in the code and covered by tests.
+- **Designed**: the data model or interfaces are in place; the feature itself comes later.
+- **Decided**: settled, but no code yet.
+
+Accounting and tax choices still need sign-off from the qualified accountant and tax adviser the plan requires before production use.
 
 ## 1. Money handling
 
-**Adopted in code.** Amounts are C# `decimal`, stored as `numeric(19,4)`. Exchange rates are `numeric(18,8)`. Floating point is never used.
+**Implemented.** Exact decimals, never floating point.
 
-- Each amount must have no more decimal places than its currency allows (KES 2, UGX 0). The API refuses extra decimals rather than silently rounding.
-- Conversion to base currency rounds half away from zero, to the base currency's decimal places.
-- When conversion rounding leaves a journal out of balance by at most one minor unit per foreign-currency line, the posting engine adds a line to the company's rounding account. A larger difference is refused.
+- Amounts are C# `decimal`, stored as `numeric(19,4)`. Exchange rates are `numeric(18,8)`.
+- An amount may not have more decimal places than its currency allows (KES 2, UGX 0). The API refuses extra decimals rather than rounding silently.
+- Calculated amounts (tax, conversion) round half away from zero to the currency's decimal places. Tax is calculated per line and then summed, which matches how eTIMS validates invoices.
+- When conversion rounding leaves a journal out by at most one minor unit per foreign-currency line, the posting engine posts the difference to the company's rounding account. A larger difference is refused.
+
+Why: integer minor units break down with exchange rates, unit prices and currencies with different decimal places. Fixed-precision decimals are the norm in accounting systems.
 
 ## 2. Multi-currency
 
-**Adopted in code: in the data model from the start.** Every journal line stores its transaction currency, exchange rate, transaction amount and base-currency amount. Balancing is checked in base currency. Stored rates are looked up by date (the latest rate on or before the entry date); a caller may send its own rate on a line.
+**Implemented in Essentials.**
 
-Not built yet: revaluation of open foreign-currency balances.
+- Every document and journal line stores its transaction currency, exchange rate, transaction amount and base-currency amount. Balancing is checked in base currency.
+- Rates are stored per company and date. Documents use the latest rate on or before their date unless the user enters one.
+- **Realised** exchange differences are posted automatically when a foreign-currency receipt or payment is allocated to an invoice or bill at a different rate.
+- **Unrealised** revaluation of open foreign-currency items and bank balances at period end, reversed on the first day of the next period, follows IAS 21 (Decided).
+
+Why: many Kenyan SMEs hold USD accounts and trade with USD suppliers. Retrofitting currency into a live ledger is very expensive.
 
 ## 3. Tenant isolation
 
-**Adopted in code: shared database, `tenant_id` on every table, enforced by the application.**
+**Implemented.** One shared database, isolated three ways:
 
-- The tenant comes only from the signed access token (`tenant_id` claim).
-- EF Core global query filters scope every query to the current tenant.
-- On save, new rows are stamped with the tenant, and writes to another tenant's rows are refused.
+1. The tenant comes only from the signed access token (`tenant_id` claim).
+2. EF Core query filters scope every query, and writes to another tenant's rows are refused.
+3. PostgreSQL row-level security (`FORCE ROW LEVEL SECURITY`) on every tenant table. The API connects as a role without `BYPASSRLS` and sets `app.tenant_id` on every connection. A missed filter or a raw SQL query still cannot cross tenants.
 
-**Planned:** PostgreSQL row-level security as a second layer, so a missed filter or a raw SQL query cannot cross tenants. A separate database per tenant remains possible for large clients, because the connection string is per deployment.
+Migrations run under a separate owner role. Enterprise customers who need it can have a dedicated database; nothing in the code assumes a shared one.
 
-## 4. Journal numbering
+Why: row-level security gives database-enforced isolation without the migration burden of a schema per tenant.
 
-**Adopted in code: gap-free, assigned at posting.** One counter row per company, series and fiscal year (`number_series`). The posting transaction takes the next number with `UPDATE … RETURNING`, which holds a row lock until commit. A failed posting rolls the number back, so there are no gaps. Drafts have no number. Format: `JV-FY2026-000001`.
+## 4. Journal and document numbering
 
-Concurrent postings in one company queue briefly on that row. This is the cost of gap-free numbering, and the integration tests show 25 concurrent postings receiving numbers 1 to 25.
+**Implemented.** Gap-free numbers per company, document series and fiscal year (for example `JV-FY2026-000001`, `INV-FY2026-000001`).
 
-## 5. Immutability and integrity
+- A number is assigned when a document is posted, never at draft.
+- The posting transaction takes it with `UPDATE … RETURNING`, which holds a row lock until commit. A failed posting rolls the number back.
+- Concurrent postings in one series queue briefly on that row. This is the accepted cost of gap-free numbering, which tax authorities expect for invoices.
 
-**Adopted in code, enforced twice.**
+## 5. Reporting framework
+
+**Decided: framework-neutral ledger, with statement templates per framework.**
+
+- The ledger does not depend on a framework. Accounts carry a type and a statement classification.
+- **IFRS for SMEs** is the default template for SMEs that are not publicly accountable, as ICPAK permits.
+- **Full IFRS** templates for listed and public-interest entities (Enterprise).
+- The profit and loss and balance sheet are implemented. The cash flow statement (indirect method, IAS 7 / Section 7) comes with the reporting module.
+
+## 6. Data migration
+
+**Decided: in the first release.**
+
+- CSV templates for: chart of accounts, customers, suppliers, opening trial balance, open receivables and payables items, and (Professional) the fixed asset register.
+- Import is staged: upload, validate, preview, then commit. Nothing posts until the whole file is valid.
+- Open receivable and payable items must add up to the opening balances of their control accounts, or the import is refused.
+- History is migrated as monthly account balances for up to two prior years, enough for comparatives and budgets. Transaction-level history stays in the old system, archived read-only.
+
+Opening balances and open items are implemented. Other templates follow.
+
+## 7. Consolidation and intercompany
+
+**Designed for Enterprise, built in a later release.**
+
+- Journal lines can carry an intercompany counterparty company. Intercompany postings create the mirror entry in the other company.
+- Consolidation translates subsidiaries into the group's presentation currency: closing rate for the balance sheet, average rate for profit and loss, with the difference in a translation reserve (IAS 21). Intercompany balances and transactions are then eliminated.
+
+## 8. Inventory valuation
+
+**Decided.** Moving weighted average cost by default, FIFO selectable per item category. LIFO is not offered, because IFRS does not permit it.
+
+- The stock ledger lives in the Inventory and Procurement product. Finance receives valuation postings through the posting API:
+  - goods received: debit inventory, credit goods received not invoiced (GRNI)
+  - supplier bill matched to receipt: debit GRNI, credit payables
+  - stock issue: debit cost of sales or work in progress, credit inventory
+- GRNI is reconciled at each period end.
+
+## 9. Employee expense claims
+
+**Decided for Professional, built on Accounts Payable.** The employee (from HRMIS) is the payee. Claims have lines with receipts attached and are approved first by the line manager, then by finance. They are reimbursed through a payment run or through payroll. Input VAT is claimed only when the receipt is a valid eTIMS invoice.
+
+## 10. Master data ownership
+
+**Decided and designed.** Each entity has one system of record; other products subscribe to its changes. Finance keeps the financial attributes it needs to control, even where another product owns the record.
+
+| Entity | System of record | Finance owns |
+|---|---|---|
+| Customers | CRM | Credit limit, payment terms, tax PIN, receivables account, withholding status |
+| Suppliers | Procurement | Bank details (changed only with maker-checker, against payment fraud), tax PIN, withholding taxes, payment terms |
+| Employees | HRMIS | Payee and payroll control accounts |
+| Items | Inventory | General ledger mapping per item category |
+| Chart of accounts, tax codes, currencies, rates, periods | Finance | All |
+
+Customer and supplier records carry `externalSystem` and `externalId`, so synchronised records are never duplicated. When Finance runs standalone, it is the system of record for everything.
+
+## 11. Integrity and immutability
+
+**Implemented, enforced in the application and the database.**
 
 | Rule | Application | Database |
 |---|---|---|
-| Posted journals and their lines never change or get deleted | Domain refuses edits; `SaveChanges` refuses changes to posted rows | `BEFORE UPDATE OR DELETE` triggers |
-| Every posted journal balances and has at least two lines | Domain check at submission and posting | Deferred constraint trigger, checked at commit |
-| Each line has exactly one positive side | Domain validation | Check constraint |
-| Audit entries and period history are append-only | `SaveChanges` refuses changes | Triggers |
-| A journal is reversed at most once | Checked before reversing | Unique index |
+| Posted journals and their lines never change | Domain refuses edits; save refuses changes to posted rows | Triggers |
+| Every posted journal balances and has at least two lines | Domain checks | Deferred constraint trigger at commit |
+| Each line has exactly one positive side | Validation | Check constraint |
+| Audit entries and period history are append-only | Save refuses changes | Triggers |
+| A journal is reversed at most once | Checked first | Unique index |
 
-## 6. Approval and segregation of duties
+## 12. Approvals and segregation of duties
 
-**Adopted in code.** Manual journals go Draft → Submitted → Posted. The approver who posts must be a different user from the creator. System journals (from sub-ledgers and integrations) post directly through the posting API and are idempotent by key. Reversals post directly but need their own permission.
+**Implemented.**
 
-Not built yet: approval limits by value, and delegated approvals.
+- Manual journals, supplier bills and supplier payments go Draft → Submitted → Posted. The approver must be a different user from the creator.
+- Approval limits are set per user and document type, in base currency. If any limit exists for a document type, an approver needs a limit at least the document's value. With no limits configured, the approve permission alone suffices.
+- Documents from sub-ledgers and integrations post through the posting API and are idempotent by key.
 
-## 7. Control accounts
+Delegated approvals are Decided: a time-boxed delegation record, with the delegate's approvals audited as made on behalf of the delegator.
 
-**Adopted in code.** An account flagged as a control account (receivables, payables and so on) refuses manual journals and accepts only system journals, so its sub-ledger stays reconcilable.
+## 13. Control accounts and period close
 
-## 8. Periods
+**Implemented.** Control accounts (receivables, payables) refuse manual journals. Closing a period is refused while journals in it await approval. Reopening needs a reason and its own permission, and every close and reopen is recorded. Year-end close moves profit and loss balances to retained earnings with a system journal.
 
-**Adopted in code.** A fiscal year is split into calendar-month periods. Posting needs an open period covering the entry date. Closing a period is refused while journals dated in it await approval. Reopening needs a reason and its own permission, and every close and reopen is recorded. A posting holds a share lock on its period row, so a close waits for postings in progress.
+## 14. Tax
 
-Not built yet: year-end close to retained earnings, and sub-ledger close order (no sub-ledgers exist yet).
+**Implemented as configurable, effective-dated tax codes**, with a Kenya starter set:
 
-## Still open
+| Code | Rate | Treatment |
+|---|---|---|
+| VAT16 | 16% | Standard-rated VAT |
+| VAT0 | 0% | Zero-rated |
+| VATEX | none | Exempt (outside the input VAT claim) |
+| WHVAT2 | 2% of taxable value | Withholding VAT |
+| WHT-PROF5 | 5% | Withholding income tax, resident professional and management fees |
+| WHT-CONT3 | 3% | Withholding income tax, resident contractual fees |
 
-These plan decisions are not touched by the code so far: reporting framework (IFRS or IFRS for SMEs), master data ownership, inventory valuation, data migration scope, consolidation, expense claims.
+These rates are starting values that **must be confirmed by a tax adviser**. Each tax code keeps a rate history, so a legislative change is a new rate effective from a date, not an edit.
+
+eTIMS invoice transmission uses an outbox: invoices queue for signing, are retried with backoff, and are never submitted twice. The KRA client sits behind an interface. A stub serves development until KRA sandbox credentials and the current OSCU/VSCU specification are available.

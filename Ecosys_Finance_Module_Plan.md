@@ -108,8 +108,8 @@ Every integrated transaction keeps its source system, source reference and proce
 
 | Edition | Features |
 |---|---|
-| Essentials | General Ledger, AP, AR, cash and banking, VAT, withholding tax, basic reports, core controls |
-| Professional | Essentials plus budgets, fixed assets, cost centres, project accounting, full tax reports |
+| Essentials | General Ledger, AP, AR, cash and banking, multi-currency, VAT, withholding tax, basic reports, core controls, data migration |
+| Professional | Essentials plus budgets, fixed assets, cost centres, project accounting, expense claims, full tax reports |
 | Enterprise | Professional plus consolidation, intercompany, advanced controls, integrations, financial intelligence |
 
 All editions share one codebase. Features are switched on by subscription or licence entitlement.
@@ -154,20 +154,20 @@ Editions define what is sold. This defines what is built first: the Essentials e
 5. Migration of master data, opening balances and open items (subject to the data migration decision below)
 6. KRA eTIMS integration, validated separately
 
-## Open decisions
+## Decisions
 
-These features are not yet placed in an edition or release. Each needs a decision.
+The former open decisions are decided in [docs/decisions.md](docs/decisions.md). In summary:
 
-- **Data migration:** importing customers, suppliers, open items, asset registers and history from existing systems
-- **Consolidation and intercompany:** required for Enterprise, but not yet designed
-- **Inventory valuation:** costing method (FIFO or weighted average) and stock-to-ledger links
-- **Employee expense claims:** claims, receipts and approval flow
-- **Multi-currency:** whether it ships in the first edition or later
-- **Reporting framework:** full IFRS or IFRS for SMEs
-- **Tenant isolation mechanism:** row-level security, separate schemas, or separate databases
-- **Money handling:** decimal or integer minor units, and rounding rules
-- **Journal numbering:** gap-free numbering under concurrent posting
-- **Ownership of master data:** which Ecosys product is the system of record for customers, suppliers, employees and items
+- **Data migration:** first release. Staged CSV import of masters, opening balances and open items; history as monthly balances for two prior years.
+- **Consolidation and intercompany:** Enterprise, later release. Intercompany counterparty on journal lines now; IAS 21 translation and eliminations later.
+- **Inventory valuation:** moving weighted average by default, FIFO per item category, no LIFO. Stock ledger in Inventory; valuation postings and GRNI accrual into Finance.
+- **Employee expense claims:** Professional, built on Accounts Payable.
+- **Multi-currency:** Essentials, including realised and unrealised exchange differences.
+- **Reporting framework:** framework-neutral ledger; IFRS for SMEs templates by default, full IFRS for Enterprise.
+- **Tenant isolation:** shared database with PostgreSQL row-level security, plus application filters.
+- **Money handling:** `numeric(19,4)` decimals, rounded half away from zero per currency.
+- **Journal numbering:** gap-free per company, series and fiscal year, assigned at posting under a row lock.
+- **Master data ownership:** CRM owns customers, Procurement suppliers, HRMIS employees, Inventory items; Finance owns the financial attributes and its own reference data.
 
 ## Compliance
 
