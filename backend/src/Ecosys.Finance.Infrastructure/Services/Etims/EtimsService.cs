@@ -22,7 +22,8 @@ public sealed class EtimsService(
     CompanyContext companies,
     IEtimsClient client,
     TimeProvider clock,
-    ILogger<EtimsService> logger)
+    ILogger<EtimsService> logger,
+    Messaging.Notifier notifier)
 {
     public async Task<EtimsSettings> GetSettingsAsync(Guid companyId, CancellationToken ct)
     {
@@ -154,6 +155,8 @@ public sealed class EtimsService(
                     case EtimsOutcome.Rejected:
                         submission.RecordRejected(result.Message ?? "Rejected by KRA", result.RawResponse, now);
                         document.SetEtimsResult(EtimsStatus.Rejected);
+                        notifier.ToAudience(document.CompanyId, Messaging.Audiences.TaxManagers, "eTIMS", $"eTIMS rejected {document.Number}",
+                            result.Message ?? "Rejected by KRA", Trade.TradeDocumentService.Link(document));
                         logger.LogError("eTIMS rejected invoice {Number} ({EtimsNumber}): {Message}", document.Number, submission.InvoiceNumber, result.Message);
                         break;
                     default:

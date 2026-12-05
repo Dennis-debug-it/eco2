@@ -60,6 +60,15 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     /// <summary>Not tenant-owned: tells background jobs which tenants to visit.</summary>
     public DbSet<JobTenant> JobTenants => Set<JobTenant>();
 
+    // Messaging and schedules
+    public DbSet<Domain.Messaging.EmailMessage> EmailMessages => Set<Domain.Messaging.EmailMessage>();
+    public DbSet<Domain.Messaging.Notification> Notifications => Set<Domain.Messaging.Notification>();
+    public DbSet<Domain.Messaging.NotificationRead> NotificationReads => Set<Domain.Messaging.NotificationRead>();
+    public DbSet<Domain.Trade.RecurringInvoice> RecurringInvoices => Set<Domain.Trade.RecurringInvoice>();
+    public DbSet<Domain.Trade.RecurringInvoiceRun> RecurringInvoiceRuns => Set<Domain.Trade.RecurringInvoiceRun>();
+    public DbSet<Domain.Trade.ReminderSettings> ReminderSettings => Set<Domain.Trade.ReminderSettings>();
+    public DbSet<Domain.Trade.ReminderLog> ReminderLogs => Set<Domain.Trade.ReminderLog>();
+
     // Data migration
     public DbSet<Domain.Migration.ImportBatch> ImportBatches => Set<Domain.Migration.ImportBatch>();
 

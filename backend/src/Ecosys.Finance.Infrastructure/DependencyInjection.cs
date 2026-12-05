@@ -51,6 +51,14 @@ public static class DependencyInjection
         services.AddScoped<Services.Ledger.RecurringJournalService>();
         services.AddScoped<Services.Scheduling.IScheduledJob>(sp => sp.GetRequiredService<Services.Ledger.RecurringJournalService>());
         services.AddScoped<Services.Ledger.RevaluationService>();
+        services.AddScoped<Services.Messaging.Notifier>();
+        services.TryAddSingleton<Services.Messaging.IEmailSender, Services.Messaging.LogEmailSender>();
+        services.AddScoped<Services.Messaging.EmailService>();
+        services.AddScoped<Services.Scheduling.IScheduledJob>(sp => sp.GetRequiredService<Services.Messaging.EmailService>());
+        services.AddScoped<Services.Trade.RecurringInvoiceService>();
+        services.AddScoped<Services.Scheduling.IScheduledJob>(sp => sp.GetRequiredService<Services.Trade.RecurringInvoiceService>());
+        services.AddScoped<Services.Trade.ReminderService>();
+        services.AddScoped<Services.Scheduling.IScheduledJob>(sp => sp.GetRequiredService<Services.Trade.ReminderService>());
         return services;
     }
 

@@ -14,7 +14,8 @@ public sealed class JournalService(
     CompanyContext companies,
     JournalLineResolver resolver,
     ICurrentUser user,
-    TimeProvider clock)
+    TimeProvider clock,
+    Messaging.Notifier notifier)
 {
     public async Task<(List<JournalEntry> Items, int Total)> ListAsync(Guid companyId, JournalQuery query, CancellationToken ct)
     {
@@ -89,6 +90,8 @@ public sealed class JournalService(
         var company = await companies.GetAsync(companyId, ct);
         var journal = await GetAsync(companyId, journalId, ct);
         journal.Submit(user.UserId, clock.GetUtcNow(), await companies.CurrenciesAsync(company, ct));
+        notifier.ToAudience(companyId, Messaging.Audiences.JournalApprovers, "Approval", "Journal awaiting approval",
+            $"{journal.Description} ({journal.Balance.BaseDebit:#,##0.00} {company.BaseCurrency}), submitted by {user.UserId}.", $"/journals/{journal.Id}");
         await SaveAsync(ct);
         return journal;
     }
@@ -97,6 +100,8 @@ public sealed class JournalService(
     {
         var journal = await GetAsync(companyId, journalId, ct);
         journal.ReturnToDraft();
+        notifier.ToUser(companyId, journal.CreatedBy, "Approval", "Journal returned to you", $"{journal.Description} was returned by {user.UserId}.",
+            $"/journals/{journal.Id}");
         await SaveAsync(ct);
         return journal;
     }

@@ -30,7 +30,8 @@ public sealed class TradeDocumentService(
     AllocationService allocations,
     Etims.EtimsService etims,
     ICurrentUser user,
-    TimeProvider clock)
+    TimeProvider clock,
+    Messaging.Notifier notifier)
 {
     public const string SupplierReferenceIndex = "ux_trade_documents_supplier_reference";
 
@@ -106,6 +107,8 @@ public sealed class TradeDocumentService(
     {
         var document = await GetAsync(companyId, ledger, documentId, ct);
         document.Submit(user.UserId, clock.GetUtcNow());
+        notifier.ToAudience(companyId, Messaging.Audiences.PayablesApprovers, "Approval", $"{TradeNaming.DocumentName(ledger, document.Kind)} awaiting approval",
+            $"{document.Reference ?? document.Description} for {document.CurrencyCode} {document.Total:#,##0.00}, submitted by {user.UserId}.", Link(document));
         await SaveAsync(ct);
         return document;
     }
@@ -114,6 +117,8 @@ public sealed class TradeDocumentService(
     {
         var document = await GetAsync(companyId, ledger, documentId, ct);
         document.ReturnToDraft();
+        notifier.ToUser(companyId, document.CreatedBy, "Approval", $"{TradeNaming.DocumentName(ledger, document.Kind)} returned to you",
+            $"{document.Reference ?? document.Description} was returned by {user.UserId}.", Link(document));
         await SaveAsync(ct);
         return document;
     }
@@ -158,6 +163,9 @@ public sealed class TradeDocumentService(
                 $"{TradeNaming.DocumentName(ledger, document.Kind)} {number} {party.Name}", document.Reference ?? number,
                 document.BuildJournal(party.ControlAccountId, taxCodes)), ct);
             document.MarkPosted(number, journal.Id, party.ControlAccountId, user.UserId, clock.GetUtcNow(), currencies.BaseDecimals);
+            if (ledger == TradeLedger.Payables)
+                notifier.ToUser(companyId, document.CreatedBy, "Approval", $"{TradeNaming.DocumentName(ledger, document.Kind)} {number} approved",
+                    $"Approved and posted by {user.UserId}.", Link(document));
             await etims.QueueAsync(company, party, document, original, taxCodes, currencies.DecimalsOf(document.CurrencyCode), ct);
 
             if (original is { Outstanding: > 0 } && original.ControlAccountId == party.ControlAccountId)
@@ -278,4 +286,13 @@ public sealed class TradeDocumentService(
             throw new ConflictException("duplicate_supplier_reference", "This supplier document number is already entered.");
         }
     }
+
+    /// <summary>Where the document opens in the web app.</summary>
+    internal static string Link(TradeDocument d) => (d.Ledger, d.Kind) switch
+    {
+        (TradeLedger.Receivables, TradeDocumentKind.Invoice) => $"/sales-invoices/{d.Id}",
+        (TradeLedger.Receivables, _) => $"/sales-credit-notes/{d.Id}",
+        (TradeLedger.Payables, TradeDocumentKind.Invoice) => $"/bills/{d.Id}",
+        _ => $"/supplier-credit-notes/{d.Id}",
+    };
 }

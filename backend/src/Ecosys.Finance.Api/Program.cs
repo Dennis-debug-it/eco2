@@ -15,6 +15,10 @@ var connectionString = builder.Configuration.GetConnectionString("Finance")
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.Configure<Ecosys.Finance.Infrastructure.Services.Messaging.EmailOptions>(
+    builder.Configuration.GetSection(Ecosys.Finance.Infrastructure.Services.Messaging.EmailOptions.Section));
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Email:Smtp:Host"]))
+    builder.Services.AddSingleton<Ecosys.Finance.Infrastructure.Services.Messaging.IEmailSender, Ecosys.Finance.Infrastructure.Services.Messaging.SmtpEmailSender>();
 builder.Services.AddFinanceInfrastructure(connectionString);
 builder.Services.AddFinanceAuth(builder.Configuration);
 // Background jobs: M-Pesa retries and the eTIMS outbox. Tests switch them off to drive the work directly.

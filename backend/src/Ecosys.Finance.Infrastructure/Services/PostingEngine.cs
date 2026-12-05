@@ -45,7 +45,8 @@ public sealed class PostingEngine(
     DocumentNumbering numbering,
     ApprovalPolicy approvals,
     ICurrentUser user,
-    TimeProvider clock)
+    TimeProvider clock,
+    Messaging.Notifier notifier)
 {
     /// <summary>Approves and posts a submitted manual journal. The approver must not be its creator.</summary>
     public async Task<JournalEntry> PostAsync(Guid companyId, Guid journalId, CancellationToken ct)
@@ -59,6 +60,8 @@ public sealed class PostingEngine(
 
         await ExecuteInTransactionAsync(async () =>
         {
+            notifier.ToUser(companyId, journal.CreatedBy, "Approval", "Journal approved", $"{journal.Description} was approved and posted by {user.UserId}.",
+                $"/journals/{journal.Id}");
             await PostCoreAsync(journal, company, ct);
             await AutoReverseAsync(company, journal, ct);
         }, ct);

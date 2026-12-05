@@ -29,7 +29,8 @@ public sealed class RecurringJournalService(
     ApprovalPolicy approvals,
     ICurrentUser user,
     TimeProvider clock,
-    ILogger<RecurringJournalService> logger) : IScheduledJob
+    ILogger<RecurringJournalService> logger,
+    Messaging.Notifier notifier) : IScheduledJob
 {
     /// <summary>The most occurrences one template posts in one run, so a long-paused template catches up gradually.</summary>
     public const int MaxCatchUp = 36;
@@ -65,6 +66,8 @@ public sealed class RecurringJournalService(
         var template = RecurringJournal.Create(companyId, request.Name, request.Description, request.Reference, request.Frequency,
             request.Interval, request.StartDate, request.EndDate, request.Occurrences, request.Lines ?? [], user.UserId, clock.GetUtcNow());
         db.RecurringJournals.Add(template);
+        notifier.ToAudience(companyId, Messaging.Audiences.JournalApprovers, "Approval", "Recurring journal awaiting approval",
+            $"{template.Name}, set up by {user.UserId}.", $"/recurring-journals/{template.Id}");
         await JobTenant.EnsureAsync(db, JobTenant.Scheduler, company.TenantId, ct);
         await db.SaveChangesAsync(ct);
         return template;

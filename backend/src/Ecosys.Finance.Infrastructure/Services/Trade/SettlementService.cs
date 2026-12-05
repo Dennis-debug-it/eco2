@@ -24,7 +24,8 @@ public sealed class SettlementService(
     AllocationService allocations,
     TradeDocumentService documents,
     ICurrentUser user,
-    TimeProvider clock)
+    TimeProvider clock,
+    Messaging.Notifier notifier)
 {
     public async Task<(List<Settlement> Items, int Total)> ListAsync(Guid companyId, TradeLedger ledger, Guid? partyId, DocumentStatus? status,
         DateOnly? from, DateOnly? to, int page, int pageSize, CancellationToken ct)
@@ -79,6 +80,8 @@ public sealed class SettlementService(
     {
         var settlement = await GetAsync(companyId, ledger, settlementId, ct);
         settlement.Submit(user.UserId, clock.GetUtcNow());
+        notifier.ToAudience(companyId, Messaging.Audiences.PayablesApprovers, "Approval", "Payment awaiting approval",
+            $"{settlement.CurrencyCode} {settlement.CashAmount:#,##0.00}, submitted by {user.UserId}.", $"/payments/{settlement.Id}");
         await db.SaveChangesAsync(ct);
         return settlement;
     }
@@ -87,6 +90,7 @@ public sealed class SettlementService(
     {
         var settlement = await GetAsync(companyId, ledger, settlementId, ct);
         settlement.ReturnToDraft();
+        notifier.ToUser(companyId, settlement.CreatedBy, "Approval", "Payment returned to you", $"Returned by {user.UserId}.", $"/payments/{settlement.Id}");
         await db.SaveChangesAsync(ct);
         return settlement;
     }

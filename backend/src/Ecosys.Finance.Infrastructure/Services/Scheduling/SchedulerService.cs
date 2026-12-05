@@ -17,12 +17,12 @@ public interface IScheduledJob
 }
 
 /// <summary>
-/// Runs every scheduled job for every tenant on the scheduler roster, every five minutes.
+/// Runs every scheduled job for every tenant on the scheduler roster, every minute.
 /// Each job and tenant gets its own scope, so one failure does not stop the others.
 /// </summary>
 public sealed class SchedulerService(IServiceScopeFactory scopes, ILogger<SchedulerService> logger) : BackgroundService
 {
-    public static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
     public const string UserId = "scheduler";
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
