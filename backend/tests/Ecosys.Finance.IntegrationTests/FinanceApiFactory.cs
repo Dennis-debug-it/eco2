@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using Ecosys.Finance.Api.Auth;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Npgsql;
 
 namespace Ecosys.Finance.IntegrationTests;
@@ -36,6 +37,9 @@ public sealed class FinanceApiFactory : WebApplicationFactory<Program>
 
     public string DatabaseName { get; }
 
+    /// <summary>Replaces services before the host starts, for example the KRA eTIMS client.</summary>
+    public Action<Microsoft.Extensions.DependencyInjection.IServiceCollection>? ConfigureTestServices { get; init; }
+
     /// <summary>Connects as the table owner, bypassing row-level security. For setup and integrity tests only.</summary>
     public string AdminConnectionString { get; }
 
@@ -65,6 +69,8 @@ public sealed class FinanceApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Auth:Audience", "ecosys-finance");
         builder.UseSetting("Auth:SigningKey", SigningKey);
         builder.UseSetting("Database:MigrateOnStartup", "true");
+        builder.UseSetting("BackgroundJobs:Enabled", "false");
+        if (ConfigureTestServices is { } configure) builder.ConfigureTestServices(configure);
     }
 
     /// <summary>An HTTP client signed in as the given user of the given tenant.</summary>

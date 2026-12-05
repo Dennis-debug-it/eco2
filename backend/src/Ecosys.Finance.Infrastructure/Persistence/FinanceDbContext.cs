@@ -53,6 +53,11 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<Domain.Banking.MpesaEndpoint> MpesaEndpoints => Set<Domain.Banking.MpesaEndpoint>();
 
     public DbSet<Domain.Banking.MpesaTransaction> MpesaTransactions => Set<Domain.Banking.MpesaTransaction>();
+    public DbSet<Domain.Tax.EtimsSettings> EtimsSettings => Set<Domain.Tax.EtimsSettings>();
+    public DbSet<Domain.Tax.EtimsSubmission> EtimsSubmissions => Set<Domain.Tax.EtimsSubmission>();
+
+    /// <summary>Not tenant-owned: tells background jobs which tenants to visit.</summary>
+    public DbSet<JobTenant> JobTenants => Set<JobTenant>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

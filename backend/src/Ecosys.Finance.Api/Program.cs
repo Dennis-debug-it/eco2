@@ -17,7 +17,12 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddFinanceInfrastructure(connectionString);
 builder.Services.AddFinanceAuth(builder.Configuration);
-builder.Services.AddHostedService<Ecosys.Finance.Infrastructure.Services.Banking.MpesaRetryService>();
+// Background jobs: M-Pesa retries and the eTIMS outbox. Tests switch them off to drive the work directly.
+if (builder.Configuration.GetValue("BackgroundJobs:Enabled", true))
+{
+    builder.Services.AddHostedService<Ecosys.Finance.Infrastructure.Services.Banking.MpesaRetryService>();
+    builder.Services.AddHostedService<Ecosys.Finance.Infrastructure.Services.Etims.EtimsOutboxService>();
+}
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

@@ -59,7 +59,8 @@ public sealed class RowLevelSecurityTests(FinanceApiFactory factory) : IClassFix
 
     /// <summary>
     /// Guards future migrations: every table with a tenant_id column must have forced row-level security.
-    /// The one exception is the M-Pesa routing table, read before the tenant is known; it holds no financial data.
+    /// Two exceptions hold no financial data: the M-Pesa routing table, read before the tenant is known, and the
+    /// background-job roster, which lists the tenants a job must visit.
     /// </summary>
     [Fact]
     public async Task Every_tenant_table_has_forced_row_level_security()
@@ -71,7 +72,7 @@ public sealed class RowLevelSecurityTests(FinanceApiFactory factory) : IClassFix
             SELECT c.relname
             FROM pg_class c
             JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
-            WHERE c.relkind = 'r' AND c.relname <> 'mpesa_endpoints'
+            WHERE c.relkind = 'r' AND c.relname NOT IN ('mpesa_endpoints', 'job_tenants')
               AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
               AND NOT (c.relrowsecurity AND c.relforcerowsecurity
                        AND EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid))

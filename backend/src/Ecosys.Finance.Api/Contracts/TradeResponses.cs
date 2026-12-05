@@ -36,12 +36,14 @@ public sealed record TradeDocumentResponse(
     Guid? OriginalDocumentId, decimal NetAmount, decimal TaxAmount, decimal Total, decimal BaseTotal, decimal AllocatedAmount,
     decimal Outstanding, Guid? JournalId, string CreatedBy, DateTimeOffset CreatedAt, string? SubmittedBy, DateTimeOffset? SubmittedAt,
     string? PostedBy, DateTimeOffset? PostedAt, string? VoidedBy, DateTimeOffset? VoidedAt, DateOnly? VoidDate, string? VoidReason,
+    Domain.Tax.EtimsStatus EtimsStatus, long? EtimsInvoiceNumber, string? EtimsReceiptNumber, string? EtimsSignature,
     IReadOnlyList<TradeLineResponse> Lines)
 {
     public static TradeDocumentResponse From(TradeDocument d) => new(d.Id, d.Ledger, d.Kind, d.PartyId, d.Status, d.Number,
         d.Date, d.DueDate, d.CurrencyCode, d.ExchangeRate, d.Reference, d.Description, d.OriginalDocumentId, d.NetAmount, d.TaxAmount,
         d.Total, d.BaseTotal, d.AllocatedAmount, d.Outstanding, d.JournalId, d.CreatedBy, d.CreatedAt, d.SubmittedBy, d.SubmittedAt,
         d.PostedBy, d.PostedAt, d.VoidedBy, d.VoidedAt, d.VoidDate, d.VoidReason,
+        d.EtimsStatus, d.EtimsInvoiceNumber, d.EtimsReceiptNumber, d.EtimsSignature,
         d.Lines.OrderBy(l => l.LineNumber).Select(TradeLineResponse.From).ToList());
 }
 

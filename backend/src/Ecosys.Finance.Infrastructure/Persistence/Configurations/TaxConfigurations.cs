@@ -45,3 +45,44 @@ internal sealed class ApprovalLimitConfiguration : IEntityTypeConfiguration<Appr
         b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class EtimsSettingsConfiguration : IEntityTypeConfiguration<EtimsSettings>
+{
+    public void Configure(EntityTypeBuilder<EtimsSettings> b)
+    {
+        b.Property(x => x.BranchId).HasMaxLength(10);
+        b.Property(x => x.DeviceSerial).HasMaxLength(50);
+        b.HasIndex(x => new { x.TenantId, x.CompanyId }).IsUnique();
+        b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class EtimsSubmissionConfiguration : IEntityTypeConfiguration<EtimsSubmission>
+{
+    public void Configure(EntityTypeBuilder<EtimsSubmission> b)
+    {
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.RequestPayload).HasColumnType("jsonb");
+        b.Property(x => x.ResponsePayload).HasColumnType("text");
+        b.Property(x => x.LastError).HasMaxLength(1000);
+        b.Property(x => x.ReceiptNumber).HasMaxLength(100);
+        b.Property(x => x.Signature).HasMaxLength(500);
+        b.Property(x => x.Version).IsRowVersion();
+        b.Ignore(x => x.NeedsAttention);
+        // One request per document, and one eTIMS number per company: never sent twice.
+        b.HasIndex(x => new { x.TenantId, x.DocumentId }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.CompanyId, x.InvoiceNumber }).IsUnique();
+        b.HasIndex(x => new { x.Status, x.NextAttemptAt });
+        b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Domain.Trade.TradeDocument>().WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class JobTenantConfiguration : IEntityTypeConfiguration<JobTenant>
+{
+    public void Configure(EntityTypeBuilder<JobTenant> b)
+    {
+        b.HasKey(x => new { x.Job, x.TenantId });
+        b.Property(x => x.Job).HasMaxLength(30);
+    }
+}

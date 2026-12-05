@@ -83,6 +83,9 @@ internal sealed class TradeDocumentConfiguration : IEntityTypeConfiguration<Trad
         b.Property(x => x.PostedBy).HasMaxLength(100);
         b.Property(x => x.VoidedBy).HasMaxLength(100);
         b.Property(x => x.VoidReason).HasMaxLength(500);
+        b.Property(x => x.EtimsStatus).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.EtimsReceiptNumber).HasMaxLength(100);
+        b.Property(x => x.EtimsSignature).HasMaxLength(500);
         b.Property(x => x.Version).IsRowVersion();
         b.Ignore(x => x.Outstanding);
         b.ToTable(t =>

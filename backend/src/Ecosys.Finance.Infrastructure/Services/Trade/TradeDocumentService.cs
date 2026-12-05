@@ -28,6 +28,7 @@ public sealed class TradeDocumentService(
     DocumentNumbering numbering,
     ApprovalPolicy approvals,
     AllocationService allocations,
+    Etims.EtimsService etims,
     ICurrentUser user,
     TimeProvider clock)
 {
@@ -157,6 +158,7 @@ public sealed class TradeDocumentService(
                 $"{TradeNaming.DocumentName(ledger, document.Kind)} {number} {party.Name}", document.Reference ?? number,
                 document.BuildJournal(party.ControlAccountId, taxCodes)), ct);
             document.MarkPosted(number, journal.Id, party.ControlAccountId, user.UserId, clock.GetUtcNow(), currencies.BaseDecimals);
+            await etims.QueueAsync(company, party, document, original, taxCodes, currencies.DecimalsOf(document.CurrencyCode), ct);
 
             if (original is { Outstanding: > 0 } && original.ControlAccountId == party.ControlAccountId)
             {
@@ -181,6 +183,7 @@ public sealed class TradeDocumentService(
 
         await posting.ExecuteInTransactionAsync(async () =>
         {
+            await etims.CancelForVoidAsync(document, ct);
             var journal = await db.JournalEntries.Include(j => j.Lines).SingleAsync(j => j.Id == document.JournalId, ct);
             await posting.ReverseCoreAsync(company, journal, new ReverseJournalRequest(date, $"Void {document.Number}: {request.Reason}"), ct);
             await db.SaveChangesAsync(ct);

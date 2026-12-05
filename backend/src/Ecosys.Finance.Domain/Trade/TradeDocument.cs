@@ -123,6 +123,15 @@ public sealed class TradeDocument : ITenantOwned
 
     public string? VoidReason { get; private set; }
 
+    /// <summary>KRA eTIMS state of a sales invoice or credit note. A queued invoice is final only once signed.</summary>
+    public EtimsStatus EtimsStatus { get; private set; }
+
+    /// <summary>The eTIMS invoice number (a per-device integer sequence).</summary>
+    public long? EtimsInvoiceNumber { get; private set; }
+
+    public string? EtimsReceiptNumber { get; private set; }
+    public string? EtimsSignature { get; private set; }
+
     /// <summary>Optimistic concurrency token (PostgreSQL xmin).</summary>
     public uint Version { get; private set; }
 
@@ -237,8 +246,25 @@ public sealed class TradeDocument : ITenantOwned
         PostedAt = now;
     }
 
+    public void QueueForEtims(long etimsInvoiceNumber)
+    {
+        if (Ledger != TradeLedger.Receivables || Status != DocumentStatus.Posted)
+            throw new DomainException("validation", "Only posted sales documents go to eTIMS.");
+        EtimsStatus = EtimsStatus.Pending;
+        EtimsInvoiceNumber = etimsInvoiceNumber;
+    }
+
+    public void SetEtimsResult(EtimsStatus status, string? receiptNumber = null, string? signature = null)
+    {
+        EtimsStatus = status;
+        EtimsReceiptNumber = receiptNumber;
+        EtimsSignature = signature;
+    }
+
     public void Void(string userId, string reason, DateOnly voidDate, DateTimeOffset now)
     {
+        if (EtimsStatus is EtimsStatus.Signed or EtimsStatus.Rejected)
+            throw new DomainException("etims_sent", $"Document {Number} has been sent to eTIMS. Issue a credit note instead of voiding it.");
         if (voidDate < Date)
             throw new DomainException("validation", "A document cannot be voided before its own date.");
         if (Status != DocumentStatus.Posted)
