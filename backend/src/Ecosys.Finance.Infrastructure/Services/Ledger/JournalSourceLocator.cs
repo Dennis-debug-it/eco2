@@ -56,6 +56,8 @@ public sealed class JournalSourceLocator(FinanceDbContext db)
             return new("integration-event", ev.Id, $"{ev.Source} {ev.EventType} {ev.EventId}", $"/integration/events/{ev.Id}");
         if (await db.IntercompanyTransactions.AsNoTracking().Where(x => x.SourceJournalId == id || x.TargetJournalId == id).SingleOrDefaultAsync(ct) is { } ic)
             return new("intercompany", ic.Id, $"Intercompany {ic.Number}", $"/intercompany/{ic.Id}");
+        if (await db.AllocationRuns.AsNoTracking().Where(r => r.CompanyId == companyId && (r.JournalId == id || r.ReversalJournalId == id)).SingleOrDefaultAsync(ct) is { } run)
+            return new("allocation", run.RuleId, $"Overhead allocation {run.From:dd MMM} to {run.To:dd MMM yyyy}", $"/allocations/{run.RuleId}");
         if (await db.FiscalYears.AsNoTracking().Where(y => y.CompanyId == companyId && y.ClosingJournalId == id).SingleOrDefaultAsync(ct) is { } year)
             return new("fiscal-year", year.Id, $"Year-end close of {year.Name}", "/periods");
         return null;

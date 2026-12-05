@@ -82,6 +82,7 @@ const sections: { title: string; items: NavItem[] }[] = [
       { to: "reports/contract-wip", label: "Contract WIP (IFRS 15)", feature: Feature.ProjectAccounting },
       { to: "reports/cost-centre-performance", label: "Cost centre performance", feature: Feature.Dimensions },
       { to: "dimensions", label: "Dimensions", feature: Feature.Dimensions },
+      { to: "allocations", label: "Overhead allocation", feature: Feature.Dimensions },
     ],
   },
   {

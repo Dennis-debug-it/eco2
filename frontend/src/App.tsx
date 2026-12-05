@@ -33,6 +33,7 @@ const claims = () => import("./pages/Claims");
 const enterprise = () => import("./pages/Enterprise");
 const cash = () => import("./pages/Cash");
 const analysis = () => import("./pages/Analysis");
+const allocations = () => import("./pages/Allocations");
 
 const essentialsRoutes: RouteObject[] = [
   { path: "recurring-journals", ...lazyPage(periodEnd, "RecurringJournals") },
@@ -63,6 +64,10 @@ const essentialsRoutes: RouteObject[] = [
 
 /** Professional edition. The API answers 403 edition_required when the company's edition lacks the feature. */
 const professionalRoutes: RouteObject[] = [
+  { path: "allocations", ...lazyPage(allocations, "Allocations") },
+  { path: "allocations/new", ...lazyPage(allocations, "AllocationForm") },
+  { path: "allocations/:id", ...lazyPage(allocations, "AllocationDetail") },
+  { path: "allocations/:id/edit", ...lazyPage(allocations, "AllocationForm") },
   { path: "reports/profitability", ...lazyPage(analysis, "ProfitabilityPage") },
   { path: "reports/cost-centre-performance", ...lazyPage(analysis, "CostCentrePerformancePage") },
   { path: "reports/contract-wip", ...lazyPage(analysis, "ContractWipPage") },

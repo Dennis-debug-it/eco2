@@ -242,3 +242,78 @@ public sealed class CostingReportsController(CostingReports reports) : Controlle
     public async Task<ActionResult<Contracts.JournalResponse>> ContractWipJournal(Guid companyId, ContractWipJournalRequest request, CancellationToken ct) =>
         StatusCode(StatusCodes.Status201Created, Contracts.JournalResponse.From(await reports.DraftContractWipJournalAsync(companyId, request, ct)));
 }
+
+public sealed record AllocationRuleResponse(
+    Guid Id, string Name, string? Description, int Sequence, IReadOnlyList<Guid> SourceAccountIds, Guid? SourceCostCentreId,
+    DimensionType TargetType, AllocationBasis Basis, IReadOnlyList<AllocationTarget> Targets, bool IsActive, string CreatedBy, DateTimeOffset CreatedAt)
+{
+    public static AllocationRuleResponse From(AllocationRule r) => new(r.Id, r.Name, r.Description, r.Sequence, r.SourceAccountIds, r.SourceCostCentreId,
+        r.TargetType, r.Basis, r.Targets, r.IsActive, r.CreatedBy, r.CreatedAt);
+}
+
+public sealed record AllocationRunResponse(Guid Id, Guid RuleId, DateOnly From, DateOnly To, decimal Amount, Guid? JournalId, Guid? ReversalJournalId,
+    string RunBy, DateTimeOffset RunAt)
+{
+    public static AllocationRunResponse Of(AllocationRun r) => new(r.Id, r.RuleId, r.From, r.To, r.Amount, r.JournalId, r.ReversalJournalId, r.RunBy, r.RunAt);
+}
+
+/// <summary>Overhead allocation: rules that spread pooled costs to cost centres, departments or projects, and their runs.</summary>
+[RequiresEdition(Edition.Professional)]
+[ApiController]
+[Route("api/v1/companies/{companyId:guid}")]
+public sealed class AllocationsController(AllocationService allocations) : ControllerBase
+{
+    [HttpGet("allocation-rules")]
+    [Authorize(Permissions.LedgerView)]
+    public async Task<IEnumerable<AllocationRuleResponse>> List(Guid companyId, CancellationToken ct) =>
+        (await allocations.ListAsync(companyId, ct)).Select(AllocationRuleResponse.From);
+
+    [HttpGet("allocation-rules/{id:guid}")]
+    [Authorize(Permissions.LedgerView)]
+    public async Task<AllocationRuleResponse> Get(Guid companyId, Guid id, CancellationToken ct) =>
+        AllocationRuleResponse.From(await allocations.GetAsync(companyId, id, ct));
+
+    [HttpPost("allocation-rules")]
+    [Authorize(Permissions.AllocationsManage)]
+    public async Task<ActionResult<AllocationRuleResponse>> Create(Guid companyId, AllocationRuleRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, AllocationRuleResponse.From(await allocations.CreateAsync(companyId, request, ct)));
+
+    [HttpPut("allocation-rules/{id:guid}")]
+    [Authorize(Permissions.AllocationsManage)]
+    public async Task<AllocationRuleResponse> Update(Guid companyId, Guid id, AllocationRuleRequest request, CancellationToken ct) =>
+        AllocationRuleResponse.From(await allocations.UpdateAsync(companyId, id, request, ct));
+
+    [HttpDelete("allocation-rules/{id:guid}")]
+    [Authorize(Permissions.AllocationsManage)]
+    public async Task<IActionResult> Delete(Guid companyId, Guid id, CancellationToken ct)
+    {
+        await allocations.DeleteAsync(companyId, id, ct);
+        return NoContent();
+    }
+
+    [HttpGet("allocation-rules/{id:guid}/preview")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<AllocationPreview> Preview(Guid companyId, Guid id, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        allocations.PreviewAsync(companyId, id, new AllocationPeriodRequest(from, to), ct);
+
+    [HttpPost("allocation-rules/{id:guid}/run")]
+    [Authorize(Permissions.AllocationsManage)]
+    public async Task<ActionResult<AllocationRunResponse>> Run(Guid companyId, Guid id, AllocationPeriodRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, AllocationRunResponse.Of(await allocations.RunAsync(companyId, id, request, ct)));
+
+    /// <summary>Runs every active rule in sequence order (step-down). Rules with nothing left to move are skipped.</summary>
+    [HttpPost("allocation-rules/run")]
+    [Authorize(Permissions.AllocationsManage)]
+    public async Task<IEnumerable<AllocationRunResponse>> RunAll(Guid companyId, AllocationPeriodRequest request, CancellationToken ct) =>
+        (await allocations.RunAllAsync(companyId, request, ct)).Select(AllocationRunResponse.Of);
+
+    [HttpGet("allocation-runs")]
+    [Authorize(Permissions.LedgerView)]
+    public async Task<IEnumerable<AllocationRunResponse>> Runs(Guid companyId, CancellationToken ct, [FromQuery] Guid? ruleId = null) =>
+        (await allocations.RunsAsync(companyId, ruleId, ct)).Select(AllocationRunResponse.Of);
+
+    [HttpPost("allocation-runs/{runId:guid}/undo")]
+    [Authorize(Permissions.AllocationsManage)]
+    public async Task<AllocationRunResponse> Undo(Guid companyId, Guid runId, UndoAllocationRequest request, CancellationToken ct) =>
+        AllocationRunResponse.Of(await allocations.UndoAsync(companyId, runId, request, ct));
+}

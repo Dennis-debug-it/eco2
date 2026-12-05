@@ -1818,6 +1818,164 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                     b.ToTable("expense_claim_settings", (string)null);
                 });
 
+            modelBuilder.Entity("Ecosys.Finance.Domain.Dimensions.AllocationRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Basis")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("basis");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence");
+
+                    b.PrimitiveCollection<List<Guid>>("SourceAccountIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("source_account_ids")
+                        .HasDefaultValueSql("'{}'");
+
+                    b.Property<Guid?>("SourceCostCentreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_cost_centre_id");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("target_type");
+
+                    b.Property<string>("Targets")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("targets");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_allocation_rules");
+
+                    b.HasIndex("SourceCostCentreId")
+                        .HasDatabaseName("ix_allocation_rules_source_cost_centre_id");
+
+                    b.HasIndex("CompanyId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_allocation_rules_company_id_name");
+
+                    b.ToTable("allocation_rules", (string)null);
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Dimensions.AllocationRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateOnly>("From")
+                        .HasColumnType("date")
+                        .HasColumnName("from");
+
+                    b.Property<Guid?>("JournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_id");
+
+                    b.Property<Guid?>("ReversalJournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reversal_journal_id");
+
+                    b.Property<Guid>("RuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rule_id");
+
+                    b.Property<DateTimeOffset>("RunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("run_at");
+
+                    b.Property<string>("RunBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("run_by");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateOnly>("To")
+                        .HasColumnType("date")
+                        .HasColumnName("to");
+
+                    b.HasKey("Id")
+                        .HasName("pk_allocation_runs");
+
+                    b.HasIndex("JournalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_allocation_runs_journal_id");
+
+                    b.HasIndex("ReversalJournalId")
+                        .HasDatabaseName("ix_allocation_runs_reversal_journal_id");
+
+                    b.HasIndex("RuleId")
+                        .HasDatabaseName("ix_allocation_runs_rule_id");
+
+                    b.HasIndex("CompanyId", "RuleId", "To")
+                        .HasDatabaseName("ix_allocation_runs_company_id_rule_id_to");
+
+                    b.ToTable("allocation_runs", (string)null);
+                });
+
             modelBuilder.Entity("Ecosys.Finance.Domain.Dimensions.Dimension", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5637,6 +5795,51 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasForeignKey("PayableAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_expense_claim_settings_accounts_payable_account_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Dimensions.AllocationRule", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_allocation_rules_companies_company_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Dimensions.Dimension", null)
+                        .WithMany()
+                        .HasForeignKey("SourceCostCentreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_allocation_rules_dimensions_source_cost_centre_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Dimensions.AllocationRun", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_allocation_runs_companies_company_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Journals.JournalEntry", null)
+                        .WithMany()
+                        .HasForeignKey("JournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_allocation_runs_journal_entries_journal_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Journals.JournalEntry", null)
+                        .WithMany()
+                        .HasForeignKey("ReversalJournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_allocation_runs_journal_entries_reversal_journal_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Dimensions.AllocationRule", null)
+                        .WithMany()
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_allocation_runs_allocation_rules_rule_id");
                 });
 
             modelBuilder.Entity("Ecosys.Finance.Domain.Dimensions.Dimension", b =>

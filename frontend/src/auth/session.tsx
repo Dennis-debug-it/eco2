@@ -196,6 +196,7 @@ export const Permission = {
   DimensionsManage: "finance.dimensions.manage",
   BudgetsManage: "finance.budgets.manage",
   BudgetsApprove: "finance.budgets.approve",
+  AllocationsManage: "finance.allocations.manage",
   AssetsManage: "finance.assets.manage",
   ClaimsSubmit: "finance.claims.submit",
   ClaimsApprove: "finance.claims.approve",

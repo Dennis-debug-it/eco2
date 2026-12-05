@@ -79,6 +79,9 @@ public static class Permissions
     /// <summary>Consolidation groups and group-level adjustments. Viewing a consolidation needs only LedgerView.</summary>
     public const string ConsolidationManage = "finance.consolidation.manage";
 
+    /// <summary>Overhead allocation rules, and running them (which posts journals). Kept apart from journal entry on purpose.</summary>
+    public const string AllocationsManage = "finance.allocations.manage";
+
     public static readonly IReadOnlyList<string> Every =
     [
         SetupManage, AccountsManage, PeriodsClose, PeriodsReopen, JournalsCreate,
@@ -86,6 +89,7 @@ public static class Permissions
         ReceivablesManage, ReceivablesCreditOverride, PayablesManage, PayablesApprove, CashManage, CashReconcile,
         MigrationManage, RevaluationRun, AttachmentsManage, DimensionsManage, BudgetsManage, BudgetsApprove,
         AssetsManage, ClaimsSubmit, ClaimsApprove, ClaimsFinance, IntegrationManage, IntercompanyManage, ConsolidationManage,
+        AllocationsManage,
     ];
 
     public static bool Has(System.Security.Claims.ClaimsPrincipal user, string permission) =>

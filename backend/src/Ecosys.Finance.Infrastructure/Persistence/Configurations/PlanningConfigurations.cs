@@ -98,3 +98,36 @@ internal sealed class CashbookLineDimensionsConfiguration : IEntityTypeConfigura
 {
     public void Configure(EntityTypeBuilder<CashbookLine> b) => DimensionColumns.Map(b);
 }
+
+internal sealed class AllocationRuleConfiguration : IEntityTypeConfiguration<AllocationRule>
+{
+    public void Configure(EntityTypeBuilder<AllocationRule> b)
+    {
+        b.Property(x => x.Name).HasMaxLength(100);
+        b.Property(x => x.Description).HasMaxLength(500);
+        b.Property(x => x.TargetType).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Basis).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.SourceAccountIds).HasDefaultValueSql("'{}'");
+        b.Property(x => x.Targets).AsJson();
+        b.Property(x => x.CreatedBy).HasMaxLength(100);
+        b.Property(x => x.Version).IsRowVersion();
+        b.HasIndex(x => new { x.CompanyId, x.Name }).IsUnique();
+        b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Dimension>().WithMany().HasForeignKey(x => x.SourceCostCentreId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class AllocationRunConfiguration : IEntityTypeConfiguration<AllocationRun>
+{
+    public void Configure(EntityTypeBuilder<AllocationRun> b)
+    {
+        b.Property(x => x.Amount).HasPrecision(Money.StoragePrecision, Money.StorageScale);
+        b.Property(x => x.RunBy).HasMaxLength(100);
+        b.HasIndex(x => new { x.CompanyId, x.RuleId, x.To });
+        b.HasIndex(x => x.JournalId).IsUnique();
+        b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AllocationRule>().WithMany().HasForeignKey(x => x.RuleId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<JournalEntry>().WithMany().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<JournalEntry>().WithMany().HasForeignKey(x => x.ReversalJournalId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

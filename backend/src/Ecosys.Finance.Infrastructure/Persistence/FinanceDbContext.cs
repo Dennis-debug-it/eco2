@@ -75,6 +75,8 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     // Dimensions, budgets and forecasts
     public DbSet<Domain.Dimensions.Dimension> Dimensions => Set<Domain.Dimensions.Dimension>();
     public DbSet<Domain.Dimensions.DimensionRule> DimensionRules => Set<Domain.Dimensions.DimensionRule>();
+    public DbSet<Domain.Dimensions.AllocationRule> AllocationRules => Set<Domain.Dimensions.AllocationRule>();
+    public DbSet<Domain.Dimensions.AllocationRun> AllocationRuns => Set<Domain.Dimensions.AllocationRun>();
     public DbSet<Domain.Budgets.Budget> Budgets => Set<Domain.Budgets.Budget>();
     public DbSet<Domain.Assets.AssetCategory> AssetCategories => Set<Domain.Assets.AssetCategory>();
     public DbSet<Domain.Assets.FixedAsset> FixedAssets => Set<Domain.Assets.FixedAsset>();
