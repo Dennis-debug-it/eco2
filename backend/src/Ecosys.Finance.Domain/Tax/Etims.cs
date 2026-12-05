@@ -119,6 +119,17 @@ public sealed class EtimsSubmission : ITenantOwned
         CompletedAt = now;
     }
 
+    /// <summary>
+    /// For data subject erasure after the retention period: drops the buyer details sent to KRA, keeping the receipt number and
+    /// signature that prove the invoice was fiscalised. A submission still in flight is never redacted.
+    /// </summary>
+    public void Redact()
+    {
+        if (Status == EtimsStatus.Pending) return;
+        RequestPayload = "{}";
+        ResponsePayload = null;
+    }
+
     /// <summary>A transient failure: retry with exponential backoff (1, 2, 4 … minutes, at most 6 hours).</summary>
     public void RecordFailure(string error, DateTimeOffset now)
     {

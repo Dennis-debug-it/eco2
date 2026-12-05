@@ -98,6 +98,19 @@ public sealed class EmailMessage : ITenantOwned
         NextAttemptAt = now;
     }
 
+    /// <summary>For data subject erasure: keeps that a message was sent and when, but not to whom or what it said.</summary>
+    public void Redact()
+    {
+        if (Status == EmailStatus.Pending) Status = EmailStatus.Cancelled;
+        To = Erased;
+        Subject = Erased;
+        Body = Erased;
+        Attachments = [];
+        LastError = null;
+    }
+
+    public const string Erased = "[erased]";
+
     public void Cancel()
     {
         if (Status is not (EmailStatus.Pending or EmailStatus.Failed))

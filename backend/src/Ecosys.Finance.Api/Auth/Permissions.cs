@@ -82,6 +82,12 @@ public static class Permissions
     /// <summary>Overhead allocation rules, and running them (which posts journals). Kept apart from journal entry on purpose.</summary>
     public const string AllocationsManage = "finance.allocations.manage";
 
+    /// <summary>
+    /// Data subject requests: export what is held about a customer, supplier or user, and erase or anonymise a party.
+    /// For the data protection officer; held by few people.
+    /// </summary>
+    public const string PrivacyManage = "finance.privacy.manage";
+
     public static readonly IReadOnlyList<string> Every =
     [
         SetupManage, AccountsManage, PeriodsClose, PeriodsReopen, JournalsCreate,
@@ -89,7 +95,7 @@ public static class Permissions
         ReceivablesManage, ReceivablesCreditOverride, PayablesManage, PayablesApprove, CashManage, CashReconcile,
         MigrationManage, RevaluationRun, AttachmentsManage, DimensionsManage, BudgetsManage, BudgetsApprove,
         AssetsManage, ClaimsSubmit, ClaimsApprove, ClaimsFinance, IntegrationManage, IntercompanyManage, ConsolidationManage,
-        AllocationsManage,
+        AllocationsManage, PrivacyManage,
     ];
 
     public static bool Has(System.Security.Claims.ClaimsPrincipal user, string permission) =>

@@ -63,6 +63,35 @@ public sealed class Party : ITenantOwned
     public string? ExternalId { get; private set; }
     public bool IsActive { get; private set; }
 
+    /// <summary>When the party's identifying details were erased at the end of the retention period (Data Protection Act 2019).</summary>
+    public DateTimeOffset? AnonymisedAt { get; private set; }
+
+    /// <summary>Erases email, phone and address. Allowed at any time: they are not needed for the tax record.</summary>
+    public void ClearContactDetails()
+    {
+        Email = null;
+        Phone = null;
+        Address = null;
+    }
+
+    /// <summary>
+    /// Erases everything that identifies the party, once its records are past the retention period. The party keeps its id, so
+    /// the ledger, documents and totals stay intact, but it can no longer be traced to a person or business.
+    /// </summary>
+    public void Anonymise(DateTimeOffset now)
+    {
+        if (AnonymisedAt is not null)
+            throw new DomainException("already_anonymised", "This party has already been anonymised.");
+        ClearContactDetails();
+        Code = $"ANON-{Id.ToString("N")[..8].ToUpperInvariant()}";
+        Name = $"Anonymised {Ledger.PartyName().ToLowerInvariant()}";
+        TaxPin = null;
+        BankName = BankAccountName = BankAccountNumber = BankBranchCode = null;
+        ExternalSystem = ExternalId = null;
+        IsActive = false;
+        AnonymisedAt = now;
+    }
+
     public void Update(string name, string? taxPin, string? email, string? phone, string? address, int paymentTermsDays,
         Guid controlAccountId, decimal? creditLimit, Guid? withholdingVatTaxCodeId, Guid? withholdingIncomeTaxCodeId, bool isActive)
     {
@@ -71,6 +100,8 @@ public sealed class Party : ITenantOwned
         if (Ledger == TradeLedger.Payables && creditLimit is not null)
             throw new DomainException("validation", "Credit limits apply to customers only.");
 
+        if (AnonymisedAt is not null)
+            throw new DomainException("anonymised", "This party has been anonymised and cannot be changed.");
         Name = Guard.Required(name, "Name", 200);
         TaxPin = Guard.Optional(taxPin, "Tax PIN", 20)?.ToUpperInvariant();
         Email = Guard.Optional(email, "Email", 200);
@@ -151,6 +182,9 @@ public sealed class BankDetailChange : ITenantOwned
     public DateTimeOffset RequestedAt { get; private set; }
     public string? ApprovedBy { get; private set; }
     public DateTimeOffset? ApprovedAt { get; private set; }
+
+    /// <summary>Erases the requested bank details when the supplier is anonymised.</summary>
+    public void Redact() => BankName = BankAccountName = BankAccountNumber = BankBranchCode = null;
 
     public void Approve(Party supplier, string userId, DateTimeOffset now)
     {

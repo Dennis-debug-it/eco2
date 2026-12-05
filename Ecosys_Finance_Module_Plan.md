@@ -122,7 +122,7 @@ All editions share one codebase. Features are switched on by subscription or lic
 - Transactional integrity when posting, with idempotent integration and posting
 - Complete audit history
 - Controlled period close and reopening
-- Backups, restore testing and disaster recovery procedures
+- Backups, restore testing and disaster recovery procedures: see [docs/operations.md](docs/operations.md)
 
 ## Testing accounting correctness
 
@@ -136,7 +136,7 @@ Automated tests run on every change and prove that:
 
 ## Non-functional requirements
 
-Each item needs a stated target before build starts.
+Each item needs a stated target before build starts. The targets, with a measured baseline, are in [docs/nfr.md](docs/nfr.md).
 
 - Performance: response times for posting, the trial balance and the main reports
 - Data volumes: transactions per month, companies per tenant and users per tenant, both expected and peak
@@ -172,6 +172,8 @@ The former open decisions are decided in [docs/decisions.md](docs/decisions.md).
 - **Web app sign-in:** OpenID Connect Authorization Code with PKCE against Ecosys authentication.
 
 ## Compliance
+
+The compliance pack, [docs/compliance.md](docs/compliance.md), covers data protection, the retention schedule and the tax adviser review checklist, with a sign-off table.
 
 - Kenyan tax compliance, including VAT, withholding tax and eTIMS. Tax rules are configurable and maintained against current legislation.
 - Review by qualified accounting and tax professionals before production use. Name the reviewer and the milestone.

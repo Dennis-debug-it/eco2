@@ -111,6 +111,8 @@ In production, set `Auth:Authority` to the Ecosys authentication server (OpenID 
 | `finance.integration.manage` | Review, retry and ignore integration inbox events; map source account keys |
 | `finance.intercompany.manage` | Intercompany accounts and transactions |
 | `finance.consolidation.manage` | Consolidation groups and group adjustments |
+| `finance.allocations.manage` | Overhead allocation rules, and running them |
+| `finance.privacy.manage` | Data subject requests: copies, contact erasure, anonymisation after the retention period, the register |
 
 ### Editions
 
@@ -184,6 +186,9 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `GET …/intelligence/anomalies?from=&to=`, `/cash-forecast?asOf=&weeks=`, `/indicators?asOf=` | Anomaly findings with the first-digit test, cash forecast, key indicators |
 | `GET /entitlements` | The caller's edition and features |
 | `GET /audit?entityType=&entityId=` | Audit trail |
+| `GET …/privacy/parties/{id}/export`; `GET …/privacy/users/export?userId=` | Data subject access: everything held about a customer, supplier or user, as JSON (`finance.privacy.manage`). |
+| `GET …/privacy/parties/{id}/retention`; `POST …/privacy/parties/{id}/erase` | Retention status; erase contact details (`ContactDetails`, any time) or anonymise (`Full`, after the retention period, nothing outstanding). |
+| `GET …/privacy/erasure-candidates`; `GET …/privacy/requests` | Parties ready to anonymise; the register of requests. |
 
 Errors are RFC 9457 problem responses with a stable `code`, such as `unbalanced`, `period_closed`, `segregation_of_duties`, `control_account` or `idempotency_key_reused`.
 
@@ -264,6 +269,18 @@ export Assistant__Model=claude-opus-5-5 # the default
 ```
 
 The server must reach `api.anthropic.com`. Questions go to `POST /assistant/ask`, and `GET /assistant/status` says whether it is on.
+
+### Backups and restore
+
+`deploy/backup/backup.sh` writes a compressed dump, a checksum and a manifest; `restore.sh` restores one into a new database; `restore-test.sh` restores the newest into a scratch database and checks it. They run as a role with `BYPASSRLS`. Schedules, point-in-time recovery and the disaster recovery runbook are in [docs/operations.md](../docs/operations.md).
+
+```bash
+PGHOST=localhost PGUSER=postgres PGDATABASE=ecosys_finance BACKUP_DIR=./backups ../deploy/backup/backup.sh
+```
+
+```bash
+PGHOST=localhost PGUSER=postgres BACKUP_DIR=./backups ../deploy/backup/restore-test.sh
+```
 
 ## Migrations
 

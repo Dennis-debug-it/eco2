@@ -204,4 +204,5 @@ export const Permission = {
   IntegrationManage: "finance.integration.manage",
   IntercompanyManage: "finance.intercompany.manage",
   ConsolidationManage: "finance.consolidation.manage",
+  PrivacyManage: "finance.privacy.manage",
 } as const;

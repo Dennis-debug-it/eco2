@@ -207,6 +207,11 @@ const sections: { title: string; items: NavItem[] }[] = [
       { to: "emails", label: "Email outbox" },
       { to: "audit", label: "Audit trail", permission: Permission.AuditView },
       {
+        to: "privacy",
+        label: "Data protection",
+        permission: Permission.PrivacyManage,
+      },
+      {
         to: "imports",
         label: "Data migration",
         permission: Permission.MigrationManage,

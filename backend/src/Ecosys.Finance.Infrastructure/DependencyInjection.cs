@@ -69,6 +69,7 @@ public static class DependencyInjection
         services.AddScoped<VarianceExplainer>();
         services.AddScoped<Services.Insights.CategorisationService>();
         services.AddScoped<Services.Insights.VarianceCommentService>();
+        services.AddScoped<Services.Privacy.PrivacyService>();
         services.AddScoped<Services.Insights.AssistantService>();
         services.AddHttpClient(Services.Insights.AssistantOptions.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(5));
         services.AddScoped<Services.Assets.FixedAssetService>();

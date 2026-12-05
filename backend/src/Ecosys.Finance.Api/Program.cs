@@ -23,6 +23,8 @@ builder.Services.AddFinanceInfrastructure(connectionString);
 builder.Services.Configure<Ecosys.Finance.Infrastructure.Services.Insights.AssistantOptions>(
     builder.Configuration.GetSection(Ecosys.Finance.Infrastructure.Services.Insights.AssistantOptions.Section));
 builder.Services.AddFinanceAuth(builder.Configuration);
+builder.Services.Configure<Ecosys.Finance.Infrastructure.Services.Privacy.PrivacyOptions>(
+    builder.Configuration.GetSection(Ecosys.Finance.Infrastructure.Services.Privacy.PrivacyOptions.Section));
 builder.Services.Configure<Ecosys.Finance.Api.Auth.EntitlementOptions>(builder.Configuration.GetSection(Ecosys.Finance.Api.Auth.EntitlementOptions.Section));
 // Background jobs: M-Pesa retries and the eTIMS outbox. Tests switch them off to drive the work directly.
 if (builder.Configuration.GetValue("BackgroundJobs:Enabled", true))

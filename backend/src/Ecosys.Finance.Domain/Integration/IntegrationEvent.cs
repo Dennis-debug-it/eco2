@@ -74,6 +74,9 @@ public sealed class IntegrationEvent : ITenantOwned
     public string? IgnoreReason { get; private set; }
     public uint Version { get; private set; }
 
+    /// <summary>For data subject erasure: the event stays as a record of what arrived (and its hash still stops replays), without its content.</summary>
+    public void RedactPayload() => Payload = "{}";
+
     public void MarkPosted(Guid journalId, DateTimeOffset now)
     {
         Attempts++;

@@ -341,5 +341,36 @@ People who can read the ledger record explanations against the account and perio
   - Server-side fallbacks are on (`server-side-fallback-2026-07-01`, `fallbacks: default`): a request a safety classifier declines is re-served by the recommended model. If it is still declined, the user is told plainly.
   - A question may take up to `Assistant:MaxToolRounds` (8) rounds of lookups. The last round must answer from what it has.
   - Questions are limited to 2,000 characters and 20 earlier turns, and the endpoint uses the heavy rate limit.
-- **Privacy.** Conversations are not stored: the browser keeps the history and sends it with each question. The server logs only the company, the number of lookups and the tokens used. Report figures, and the party names in ageing and ledgers, are sent to Anthropic for the questions asked. That is why it is opt-in per installation and listed in the data protection notice (docs/compliance.md).
+- **Privacy.** Conversations are not stored: the browser keeps the history and sends it with each question. The server logs only the company, the number of lookups and the tokens used. Report figures, and the party names in ageing and ledgers, are sent to Anthropic for the questions asked. That is why it is opt-in per installation and listed in the data protection notice ([compliance.md](compliance.md#sub-processors-and-transfers-outside-kenya)).
 
+## 31. Data protection requests and retention
+
+**Implemented (every edition).** The Data Protection Act applies to every customer, so these tools are not tied to an edition. They need `finance.privacy.manage`, a permission for the data protection officer and few others. The legal side is in [compliance.md](compliance.md).
+
+- **Copies:** a JSON export of everything held about a customer, a supplier, or a person who uses the system.
+- **Two levels of erasure:**
+  - Contact details (email, phone, address, and the emails sent) can be erased at any time. They are not part of the tax record.
+  - Everything identifying a party can be erased only after the retention period, and only with nothing outstanding.
+  - Ledger amounts, document numbers and dates never change, so reports are identical before and after.
+- **Retention period:** runs from the end of the financial year of the party's last document, payment or M-Pesa receipt. `Privacy:RetentionYears` sets it, default 7. Tax law asks for five; seven covers late assessments. The tax adviser confirms it.
+- **The audit trail is redacted, not rewritten:**
+  - Erased values become "[erased]" in the change history too. Otherwise the history would keep what was erased.
+  - The app role still has no UPDATE right on `audit_entries`. A `SECURITY DEFINER` function, limited to the caller's tenant, is the only way in.
+  - The append-only trigger lets an update through only when every changed value becomes "[erased]" and nothing else changes. A tampered update with the same switch is still refused; tests prove this.
+- **Register:** every export and erasure is recorded in `privacy_requests`, which is append-only. It holds the subject's id, not their name, so it stays valid after anonymisation.
+- **Limits, stated in compliance.md:**
+  - Free text in posted descriptions stays.
+  - Attachments stay until the retention period ends.
+  - Backups expire on their own schedule.
+
+## 32. Operations and non-functional targets
+
+**Decided and partly measured.** The targets are in [nfr.md](nfr.md); backup, restore and recovery are in [operations.md](operations.md).
+
+- **Two layers of backup:**
+  - Point-in-time recovery from WAL archiving gives the 15-minute RPO.
+  - Nightly logical dumps (`deploy/backup/backup.sh`) are independent of the WAL chain and are the long-term copies.
+- **Manifest:** each dump carries a manifest taken in the same database snapshot. It records the migration level, row counts, posted totals, and the number of tables that force row-level security.
+- **Weekly restore test:** restores the newest dump to a scratch database and checks it against the manifest and the ledger's rules. It records the time taken, which is the measured recovery time, and fails loudly.
+- **Backup role:** the backup must run as a role with `BYPASSRLS`, because every table forces row-level security. Any other role would get an error rather than a silently empty backup.
+- **Performance baseline:** measured with `deploy/perf/baseline.py`. A volume test at the peak figures in nfr.md is a go-live gate.

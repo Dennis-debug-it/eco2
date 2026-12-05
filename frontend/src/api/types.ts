@@ -49,7 +49,12 @@ export interface FiscalYear {
   periods: Period[];
 }
 
-export type AccountType = "Asset" | "Liability" | "Equity" | "Revenue" | "Expense";
+export type AccountType =
+  | "Asset"
+  | "Liability"
+  | "Equity"
+  | "Revenue"
+  | "Expense";
 
 export interface Account {
   id: Guid;
@@ -65,7 +70,14 @@ export interface Account {
   costType?: CostType | null;
 }
 
-export type CostType = "Labour" | "Materials" | "Transport" | "Subcontract" | "Equipment" | "Overhead" | "Other";
+export type CostType =
+  | "Labour"
+  | "Materials"
+  | "Transport"
+  | "Subcontract"
+  | "Equipment"
+  | "Overhead"
+  | "Other";
 
 export interface TaxCode {
   id: Guid;
@@ -130,7 +142,12 @@ export interface JournalLineRequest {
 
 export type TradeLedger = "Receivables" | "Payables";
 export type DocumentStatus = "Draft" | "Submitted" | "Posted" | "Voided";
-export type EtimsStatus = "NotRequired" | "Pending" | "Signed" | "Rejected" | "Cancelled";
+export type EtimsStatus =
+  | "NotRequired"
+  | "Pending"
+  | "Signed"
+  | "Rejected"
+  | "Cancelled";
 
 export interface Party {
   id: Guid;
@@ -149,6 +166,7 @@ export interface Party {
   bankName: string | null;
   bankAccountNumber: string | null;
   isActive: boolean;
+  anonymisedAt?: string | null;
 }
 
 export interface TradeLine {
@@ -216,7 +234,13 @@ export interface TradeDocumentRequest {
   originalDocumentId?: Guid | null;
 }
 
-export type PaymentMethod = "BankTransfer" | "Cheque" | "Cash" | "MPesa" | "Card" | "Other";
+export type PaymentMethod =
+  | "BankTransfer"
+  | "Cheque"
+  | "Cash"
+  | "MPesa"
+  | "Card"
+  | "Other";
 
 export interface Settlement {
   id: Guid;
@@ -280,7 +304,13 @@ export interface AgeingReport {
 
 export interface ControlReconciliation {
   asOf: IsoDate;
-  rows: { accountCode: string; accountName: string; subLedger: number; generalLedger: number; difference: number }[];
+  rows: {
+    accountCode: string;
+    accountName: string;
+    subLedger: number;
+    generalLedger: number;
+    difference: number;
+  }[];
   isReconciled: boolean;
 }
 
@@ -291,7 +321,15 @@ export interface PartyStatement {
   from: IsoDate;
   to: IsoDate;
   openingBalance: number;
-  lines: { date: IsoDate; type: string; number: string | null; reference: string | null; debit: number; credit: number; balance: number }[];
+  lines: {
+    date: IsoDate;
+    type: string;
+    number: string | null;
+    reference: string | null;
+    debit: number;
+    credit: number;
+    balance: number;
+  }[];
   closingBalance: number;
 }
 
@@ -385,7 +423,14 @@ export interface BankAccount {
 
 export interface CashPosition {
   asOf: IsoDate;
-  accounts: { bankAccountId: Guid; code: string; name: string; currencyCode: string; balance: number; baseBalance: number }[];
+  accounts: {
+    bankAccountId: Guid;
+    code: string;
+    name: string;
+    currencyCode: string;
+    balance: number;
+    baseBalance: number;
+  }[];
   totalBase: number;
 }
 
@@ -472,7 +517,14 @@ export interface EtimsQueueStatus {
   oldestPendingSince: string | null;
 }
 
-export type ImportKind = "Accounts" | "Customers" | "Suppliers" | "OpenReceivables" | "OpenPayables" | "OpeningBalances" | "MonthlyHistory";
+export type ImportKind =
+  | "Accounts"
+  | "Customers"
+  | "Suppliers"
+  | "OpenReceivables"
+  | "OpenPayables"
+  | "OpeningBalances"
+  | "MonthlyHistory";
 export type ImportStatus = "Validated" | "Invalid" | "Committed" | "Discarded";
 
 export interface ImportBatch {

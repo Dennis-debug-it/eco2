@@ -55,6 +55,7 @@ const cash = () => import("./pages/Cash");
 const analysis = () => import("./pages/Analysis");
 const insights = () => import("./pages/Insights");
 const allocations = () => import("./pages/Allocations");
+const privacy = () => import("./pages/Privacy");
 
 const essentialsRoutes: RouteObject[] = [
   { path: "recurring-journals", ...lazyPage(periodEnd, "RecurringJournals") },
@@ -105,6 +106,7 @@ const essentialsRoutes: RouteObject[] = [
     ...lazyPage(insights, "VarianceExplanationPage"),
   },
   { path: "assistant", ...lazyPage(insights, "AssistantPage") },
+  { path: "privacy", ...lazyPage(privacy, "Privacy") },
   { path: "mpesa/missed", ...lazyPage(analysis, "MissedCallbacks") },
   { path: "supplier-statements", ...lazyPage(analysis, "SupplierStatement") },
 ];

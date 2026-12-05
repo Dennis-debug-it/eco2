@@ -7,11 +7,11 @@ public sealed record PartyResponse(
     string CurrencyCode, Guid ControlAccountId, int PaymentTermsDays, decimal? CreditLimit,
     Guid? WithholdingVatTaxCodeId, Guid? WithholdingIncomeTaxCodeId,
     string? BankName, string? BankAccountName, string? BankAccountNumber, string? BankBranchCode,
-    string? ExternalSystem, string? ExternalId, bool IsActive)
+    string? ExternalSystem, string? ExternalId, bool IsActive, DateTimeOffset? AnonymisedAt = null)
 {
     public static PartyResponse From(Party p) => new(p.Id, p.Ledger, p.Code, p.Name, p.TaxPin, p.Email, p.Phone, p.Address,
         p.CurrencyCode, p.ControlAccountId, p.PaymentTermsDays, p.CreditLimit, p.WithholdingVatTaxCodeId, p.WithholdingIncomeTaxCodeId,
-        p.BankName, p.BankAccountName, p.BankAccountNumber, p.BankBranchCode, p.ExternalSystem, p.ExternalId, p.IsActive);
+        p.BankName, p.BankAccountName, p.BankAccountNumber, p.BankBranchCode, p.ExternalSystem, p.ExternalId, p.IsActive, p.AnonymisedAt);
 }
 
 public sealed record BankDetailChangeResponse(

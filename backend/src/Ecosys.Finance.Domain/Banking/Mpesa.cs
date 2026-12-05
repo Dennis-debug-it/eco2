@@ -156,6 +156,14 @@ public sealed class MpesaTransaction : ITenantOwned
         ProcessedAt = now;
     }
 
+    /// <summary>For data subject erasure: keeps the amount, reference and accounting, drops the payer's name and number.</summary>
+    public void Redact()
+    {
+        Msisdn = null;
+        PayerName = null;
+        RawPayload = "{}";
+    }
+
     public void RecordFailure(string error)
     {
         Attempts++;
