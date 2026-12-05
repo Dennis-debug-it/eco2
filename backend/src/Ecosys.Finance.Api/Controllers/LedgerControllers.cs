@@ -96,6 +96,12 @@ public sealed class ReportsController(LedgerReports reports, FinancialStatements
     public Task<BalanceSheet> BalanceSheet(Guid companyId, [FromQuery] DateOnly asOf, CancellationToken ct) =>
         statements.BalanceSheetAsync(companyId, asOf, ct);
 
+    /// <summary>Statement of cash flows, indirect method.</summary>
+    [HttpGet("cash-flow")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<CashFlowStatement> CashFlow(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        statements.CashFlowAsync(companyId, from, to, ct);
+
     /// <summary>Trial balance as at a date. With "from", movements are shown for that range too.</summary>
     [HttpGet("trial-balance")]
     [Authorize(Permissions.LedgerView)]

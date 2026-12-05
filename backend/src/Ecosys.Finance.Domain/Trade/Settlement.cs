@@ -290,6 +290,10 @@ public sealed class SettlementWithholding : ITenantOwned
 
     /// <summary>The KRA withholding certificate: issued to suppliers, or received from customers.</summary>
     public string? CertificateNumber { get; private set; }
+
+    /// <summary>Records the certificate once it is issued or received. It changes nothing in the ledger.</summary>
+    public void RecordCertificate(string certificateNumber) =>
+        CertificateNumber = Guard.Required(certificateNumber, "Certificate number", 50);
 }
 
 public sealed class SettlementLine : ITenantOwned

@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Trade.TradeDocumentService>();
         services.AddScoped<Services.Trade.SettlementService>();
         services.AddScoped<TradeReports>();
+        services.AddScoped<TaxReports>();
         services.AddScoped<Services.Banking.BankAccountService>();
         services.AddScoped<Services.Banking.CashService>();
         services.AddScoped<Services.Banking.StatementService>();
