@@ -43,6 +43,20 @@ internal sealed class DimensionRuleConfiguration : IEntityTypeConfiguration<Dime
     }
 }
 
+internal sealed class VarianceCommentConfiguration : IEntityTypeConfiguration<VarianceComment>
+{
+    public void Configure(EntityTypeBuilder<VarianceComment> b)
+    {
+        b.Property(x => x.Text).HasMaxLength(VarianceComment.MaxLength);
+        b.Property(x => x.Author).HasMaxLength(100);
+        b.Property(x => x.Version).IsRowVersion();
+        b.HasIndex(x => new { x.CompanyId, x.AccountId, x.From, x.To });
+        b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Dimension>().WithMany().HasForeignKey(x => x.DimensionId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class BudgetConfiguration : IEntityTypeConfiguration<Budget>
 {
     public void Configure(EntityTypeBuilder<Budget> b)

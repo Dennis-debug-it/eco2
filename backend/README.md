@@ -118,8 +118,8 @@ The `ecosys_edition` claim (`Essentials`, `Professional` or `Enterprise`) decide
 
 | Edition | Features |
 |---|---|
-| Essentials | Ledger, receivables, payables, cash and banking, tax, eTIMS, period end, reports, exports, imports |
-| Professional | `dimensions`, `budgets`, `fixed-assets`, `expense-claims`, `project-accounting` |
+| Essentials | Ledger, receivables, payables, cash and banking, tax, eTIMS, period end, reports, exports, imports, `suggestions` |
+| Professional | `dimensions`, `budgets`, `fixed-assets`, `expense-claims`, `project-accounting`, `variance-analysis`, `assistant` |
 | Enterprise | `intercompany`, `consolidation`, `integration-inbox`, `intelligence` |
 
 ## API
@@ -227,6 +227,43 @@ POST /api/v1/companies/{companyId}/integration/events
   }
 }
 ```
+
+### Typed events from the Ecosys suite
+
+`GET /integration/event-types` lists the typed events. They are:
+
+- **CRM:** `customer.upserted`, `invoice.created`.
+- **Procurement:** `supplier.upserted`, `grn.received`, `bill.received`.
+- **Projects:** `project.upserted`.
+- **ServiceOps and CMMS:** `workorder.upserted`.
+- **HRMIS:** `payroll.posted`.
+
+Customers, suppliers and projects are keyed by the sender's own id or code. Invoices and bills arrive as drafts. Goods received notes and payroll post at once. See docs/decisions.md section 24 for each payload's effect and default accounts.
+
+```json
+POST /api/v1/companies/{companyId}/integration/events
+{
+  "source": "hrmis",
+  "eventId": "payroll-2026-03",
+  "eventType": "payroll.posted",
+  "payload": {
+    "payrollId": "PR-2026-03", "date": "2026-03-31",
+    "costs": [{ "gross": 100000, "employerContributions": 3660, "costCentreCode": "OPS" }],
+    "paye": 20000, "nssf": 4320, "shif": 2750, "housingLevy": 3000, "nita": 50, "netPay": 73540
+  }
+}
+```
+
+### Finance assistant (optional)
+
+The read-only assistant is off until an Anthropic API key is configured. Put it in the secret store or an environment variable, never in a committed appsettings file:
+
+```bash
+export Assistant__ApiKey=...            # turns the assistant on
+export Assistant__Model=claude-opus-5-5 # the default
+```
+
+The server must reach `api.anthropic.com`. Questions go to `POST /assistant/ask`, and `GET /assistant/status` says whether it is on.
 
 ## Migrations
 

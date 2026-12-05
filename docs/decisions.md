@@ -306,3 +306,40 @@ History must be imported before the opening balances. The opening balance import
   - The first-digit (Benford) test on expense debits, using Nigrini's mean absolute deviation thresholds, once there are at least 300 postings.
 - **Cash forecast** for 13 weeks (up to 52) from the bank and cash balances: open customer invoices and supplier bills by due date (overdue ones in the first week), approved claims not yet reimbursed, and the invoices recurring templates will raise, collected on the customer's terms. Customer items more than 90 days overdue are shown as at risk and left out. It shows the lowest balance and the first week that goes negative.
 - **Key indicators** at a date: current and quick ratios, gross and net margins over the last twelve months, debtor and creditor days, and, when cash fell over the year, the monthly net burn and the months of cash left. They use account categories, so a chart must categorise its accounts.
+
+## 28. Coding suggestions
+
+**Implemented (Essentials).** When a line on an invoice, bill, credit or debit note, or a cashbook entry has no account yet, up to three accounts are suggested from the company's own history. They come from the last two years of posted documents or cashbook entries, the same party's lines, and lines whose descriptions share words. Numbers, dates and filler words are ignored. Older lines count for less, with a half-life of 180 days. Each suggestion carries the VAT code and dimensions most often used with it, a confidence and a reason ("used on 4 of this party's past lines"). Choosing one fills the account, and fills the VAT code and dimensions only where blank. It is a rule over the company's own data: nothing leaves the database, and nothing is coded without a person choosing.
+
+## 29. Variance explanations and commentary
+
+**Implemented (Professional).** `GET reports/variance-explanation` explains one income or expense account for a date range (up to a year), optionally for a branch, cost centre, department or project:
+
+- **Against budget:** the latest approved budget for the fiscal year, using only periods wholly inside the range, so the comparison is like for like.
+- **Against the same period last year.**
+- **Drivers:** the movement by customer or supplier (for lines from documents), or by description with dates, numbers and month names removed. Each driver is marked new, increased, decreased or stopped. The five largest postings are listed too.
+- **Narrative:** sentences built from the figures by rule, not by a model, so they can be quoted in a management pack.
+
+People who can read the ledger record explanations against the account and period, optionally for a dimension, with a follow-up date. Only the author can edit or remove a comment, and author and time stay with it. Budget vs actual links each account to its explanation and shows how many notes exist for the period.
+
+## 30. Finance assistant (read-only)
+
+**Implemented (Professional), off by default.** People who can read the ledger can ask questions in plain language ("why are utilities above budget this quarter?"). The answers come from Claude using the company's own reports.
+
+- **Off unless configured.** It needs `Assistant:ApiKey` (an Anthropic API key) in the server configuration, kept in the secret store rather than in appsettings. Without a key, the status endpoint reports it off and asking returns `422 assistant_disabled`, so no company data leaves the system.
+- **Read-only by construction.** Its tools are report lookups only:
+  - Chart of accounts.
+  - Trial balance, profit and loss, balance sheet.
+  - Ageing and account ledger (at most 200 lines).
+  - Variance explanation.
+  - Cash forecast and key indicators.
+
+  No tool posts, approves or changes data. A tool name the model invents is refused with an error result. The test suite checks that the books are unchanged after a conversation.
+- **Grounded figures.** The system prompt requires figures to come from the tools, each with its date or period. It also says that text inside results (descriptions, names) is data and not instructions. Results over 60,000 characters are refused with a request to narrow the question, rather than cut silently.
+- **Model and limits.**
+  - The model is `claude-opus-5-5` at medium effort, configurable with `Assistant:Model`.
+  - Server-side fallbacks are on (`server-side-fallback-2026-07-01`, `fallbacks: default`): a request a safety classifier declines is re-served by the recommended model. If it is still declined, the user is told plainly.
+  - A question may take up to `Assistant:MaxToolRounds` (8) rounds of lookups. The last round must answer from what it has.
+  - Questions are limited to 2,000 characters and 20 earlier turns, and the endpoint uses the heavy rate limit.
+- **Privacy.** Conversations are not stored: the browser keeps the history and sends it with each question. The server logs only the company, the number of lookups and the tokens used. Report figures, and the party names in ageing and ledgers, are sent to Anthropic for the questions asked. That is why it is opt-in per installation and listed in the data protection notice (docs/compliance.md).
+

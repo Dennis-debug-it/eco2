@@ -15,6 +15,9 @@ export const Feature = {
   Consolidation: "consolidation",
   IntegrationInbox: "integration-inbox",
   Intelligence: "intelligence",
+  Suggestions: "suggestions",
+  VarianceAnalysis: "variance-analysis",
+  Assistant: "assistant",
 } as const;
 
 export interface Entitlements {

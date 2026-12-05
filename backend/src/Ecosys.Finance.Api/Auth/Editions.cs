@@ -34,9 +34,9 @@ public static class Entitlements
         [Edition.Essentials] =
         [
             "ledger", "receivables", "payables", "banking", "mpesa", "etims", "tax-reports", "recurring", "revaluation", "exports",
-            "attachments", "approvals", "migration",
+            "attachments", "approvals", "migration", "suggestions",
         ],
-        [Edition.Professional] = ["dimensions", "budgets", "fixed-assets", "expense-claims", "project-accounting"],
+        [Edition.Professional] = ["dimensions", "budgets", "fixed-assets", "expense-claims", "project-accounting", "variance-analysis", "assistant"],
         [Edition.Enterprise] = ["intercompany", "consolidation", "integration-inbox", "intelligence"],
     };
 

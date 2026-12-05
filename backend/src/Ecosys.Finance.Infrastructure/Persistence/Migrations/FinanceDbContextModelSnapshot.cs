@@ -1632,6 +1632,81 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                     b.ToTable("budgets", (string)null);
                 });
 
+            modelBuilder.Entity("Ecosys.Finance.Domain.Budgets.VarianceComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("author");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("DimensionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dimension_id");
+
+                    b.Property<DateOnly?>("FollowUpBy")
+                        .HasColumnType("date")
+                        .HasColumnName("follow_up_by");
+
+                    b.Property<DateOnly>("From")
+                        .HasColumnType("date")
+                        .HasColumnName("from");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.Property<DateOnly>("To")
+                        .HasColumnType("date")
+                        .HasColumnName("to");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_variance_comments");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_variance_comments_account_id");
+
+                    b.HasIndex("DimensionId")
+                        .HasDatabaseName("ix_variance_comments_dimension_id");
+
+                    b.HasIndex("CompanyId", "AccountId", "From", "To")
+                        .HasDatabaseName("ix_variance_comments_company_id_account_id_from_to");
+
+                    b.ToTable("variance_comments", (string)null);
+                });
+
             modelBuilder.Entity("Ecosys.Finance.Domain.Claims.ExpenseClaim", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5766,6 +5841,29 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasForeignKey("RevisionOf")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_budgets_budgets_revision_of");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Budgets.VarianceComment", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_variance_comments_accounts_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_variance_comments_companies_company_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Dimensions.Dimension", null)
+                        .WithMany()
+                        .HasForeignKey("DimensionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_variance_comments_dimensions_dimension_id");
                 });
 
             modelBuilder.Entity("Ecosys.Finance.Domain.Claims.ExpenseClaim", b =>
