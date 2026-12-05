@@ -93,6 +93,12 @@ public sealed class JournalEntry : ITenantOwned
     public Guid? ReversesJournalId { get; private set; }
     public string? ReversalReason { get; private set; }
 
+    /// <summary>
+    /// For accruals and prepayments: when the journal posts, its reversal is posted at once, dated this day
+    /// (normally the first day of the next period).
+    /// </summary>
+    public DateOnly? AutoReverseOn { get; private set; }
+
     public string CreatedBy { get; private set; } = null!;
     public DateTimeOffset CreatedAt { get; private set; }
     public string? SubmittedBy { get; private set; }
@@ -117,12 +123,23 @@ public sealed class JournalEntry : ITenantOwned
         RequestHash = Guard.Required(requestHash, "Request hash", 64);
     }
 
-    public void UpdateHeader(DateOnly entryDate, string description, string? reference)
+    public void UpdateHeader(DateOnly entryDate, string description, string? reference, DateOnly? autoReverseOn = null)
     {
         EnsureDraft();
         EntryDate = entryDate;
         Description = Guard.Required(description, "Description", 500);
         Reference = Guard.Optional(reference, "Reference", 100);
+        SetAutoReverse(autoReverseOn);
+    }
+
+    public void SetAutoReverse(DateOnly? reverseOn)
+    {
+        EnsureDraft();
+        if (reverseOn is { } date && date <= EntryDate)
+            throw new DomainException("validation", "The automatic reversal date must be after the journal date.");
+        if (reverseOn is not null && Type is not (JournalType.Manual or JournalType.System))
+            throw new DomainException("validation", "Only manual and system journals can reverse automatically.");
+        AutoReverseOn = reverseOn;
     }
 
     /// <summary>Replaces every line. Base amounts are computed now, at the rate on each line.</summary>

@@ -129,9 +129,11 @@ internal sealed class JournalLineConfiguration : IEntityTypeConfiguration<Journa
         b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Currency>().WithMany().HasForeignKey(x => x.CurrencyCode).OnDelete(DeleteBehavior.Restrict);
 
-        // Each line has exactly one non-negative side.
+        // Each line has exactly one non-negative side. A base-only (revaluation) line has no transaction amount.
         b.ToTable(t => t.HasCheckConstraint("ck_journal_lines_one_side",
-            "debit >= 0 AND credit >= 0 AND base_debit >= 0 AND base_credit >= 0 AND ((debit > 0 AND credit = 0 AND base_debit > 0 AND base_credit = 0) OR (credit > 0 AND debit = 0 AND base_credit > 0 AND base_debit = 0))"));
+            "debit >= 0 AND credit >= 0 AND base_debit >= 0 AND base_credit >= 0 AND ("
+            + "(NOT is_base_only AND ((debit > 0 AND credit = 0 AND base_debit > 0 AND base_credit = 0) OR (credit > 0 AND debit = 0 AND base_credit > 0 AND base_debit = 0)))"
+            + " OR (is_base_only AND debit = 0 AND credit = 0 AND ((base_debit > 0 AND base_credit = 0) OR (base_credit > 0 AND base_debit = 0))))"));
     }
 }
 

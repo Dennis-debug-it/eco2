@@ -16,6 +16,7 @@ public sealed class JournalLine : ITenantOwned
             throw new DomainException("validation", $"Line {lineNumber}: account is required.");
 
         var currency = Guard.CurrencyCode(spec.CurrencyCode);
+        if (spec.BaseOnly) return BaseAdjustment(spec, lineNumber, currency, currencies);
         var decimals = currencies.DecimalsOf(currency);
 
         if (spec.Debit < 0 || spec.Credit < 0)
@@ -54,6 +55,28 @@ public sealed class JournalLine : ITenantOwned
         };
     }
 
+    private static JournalLine BaseAdjustment(JournalLineSpec spec, int lineNumber, string currency, CurrencyContext currencies)
+    {
+        if (spec.Debit < 0 || spec.Credit < 0 || (spec.Debit == 0) == (spec.Credit == 0))
+            throw new DomainException("validation", $"Line {lineNumber}: enter either a debit or a credit, not both or neither.");
+        var amount = spec.Debit + spec.Credit;
+        if (!Money.HasAtMostDecimals(amount, currencies.BaseDecimals))
+            throw new DomainException("validation", $"Line {lineNumber}: {currencies.BaseCurrency} allows at most {currencies.BaseDecimals} decimal places.");
+        return new JournalLine
+        {
+            Id = Guid.NewGuid(),
+            LineNumber = lineNumber,
+            AccountId = spec.AccountId,
+            BranchId = spec.BranchId,
+            Description = Guard.Optional(spec.Description, "Line description", 500),
+            CurrencyCode = currency,
+            ExchangeRate = 0m,
+            IsBaseOnly = true,
+            BaseDebit = spec.Debit,
+            BaseCredit = spec.Credit,
+        };
+    }
+
     /// <summary>The mirror image of a posted line: same currency, rate and amounts, sides swapped.</summary>
     internal JournalLine Reversed(int lineNumber) => new()
     {
@@ -68,6 +91,7 @@ public sealed class JournalLine : ITenantOwned
         Credit = Debit,
         BaseDebit = BaseCredit,
         BaseCredit = BaseDebit,
+        IsBaseOnly = IsBaseOnly,
     };
 
     internal static JournalLine Rounding(int lineNumber, Guid accountId, decimal baseDifference, string baseCurrency) => new()
@@ -98,4 +122,7 @@ public sealed class JournalLine : ITenantOwned
     public decimal Credit { get; private set; }
     public decimal BaseDebit { get; private set; }
     public decimal BaseCredit { get; private set; }
+
+    /// <summary>A revaluation line: a base-currency amount only, with no transaction-currency amount.</summary>
+    public bool IsBaseOnly { get; private set; }
 }

@@ -1,6 +1,10 @@
 namespace Ecosys.Finance.Domain.Journals;
 
-/// <summary>A journal line as requested, with its currency and exchange rate already resolved.</summary>
+/// <summary>
+/// A journal line as requested, with its currency and exchange rate already resolved.
+/// A base-only line (BaseOnly) carries Debit or Credit as a base-currency amount and no transaction-currency
+/// amount: it revalues an account held in a foreign currency without changing its foreign balance.
+/// </summary>
 public sealed record JournalLineSpec(
     Guid AccountId,
     decimal Debit,
@@ -8,7 +12,8 @@ public sealed record JournalLineSpec(
     string CurrencyCode,
     decimal ExchangeRate,
     Guid? BranchId = null,
-    string? Description = null);
+    string? Description = null,
+    bool BaseOnly = false);
 
 public sealed record JournalBalance(decimal BaseDebit, decimal BaseCredit)
 {

@@ -55,6 +55,7 @@ public sealed class JournalService(
         var company = await companies.GetAsync(companyId, ct);
         var journal = JournalEntry.CreateDraft(companyId, JournalType.Manual, request.EntryDate, request.Description,
             request.Reference, user.UserId, clock.GetUtcNow());
+        journal.SetAutoReverse(request.AutoReverseOn);
         var specs = await resolver.ResolveAsync(company, request.EntryDate, request.Lines, JournalType.Manual, ct);
         journal.ReplaceLines(specs, await companies.CurrenciesAsync(company, ct));
 
@@ -67,7 +68,7 @@ public sealed class JournalService(
     {
         var company = await companies.GetAsync(companyId, ct);
         var journal = await GetAsync(companyId, journalId, ct);
-        journal.UpdateHeader(request.EntryDate, request.Description, request.Reference);
+        journal.UpdateHeader(request.EntryDate, request.Description, request.Reference, request.AutoReverseOn);
         var specs = await resolver.ResolveAsync(company, request.EntryDate, request.Lines, journal.Type, ct);
         journal.ReplaceLines(specs, await companies.CurrenciesAsync(company, ct));
         await SaveAsync(ct);

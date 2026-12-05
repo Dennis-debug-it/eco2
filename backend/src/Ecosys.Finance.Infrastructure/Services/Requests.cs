@@ -49,11 +49,13 @@ public sealed record JournalLineRequest(
     Guid? BranchId = null,
     string? Description = null);
 
+/// <summary>AutoReverseOn: for an accrual or prepayment, the date its reversal posts (normally the first day of the next period).</summary>
 public sealed record JournalDraftRequest(
     DateOnly EntryDate,
     string Description,
     string? Reference,
-    IReadOnlyList<JournalLineRequest> Lines);
+    IReadOnlyList<JournalLineRequest> Lines,
+    DateOnly? AutoReverseOn = null);
 
 /// <summary>
 /// A journal from a sub-ledger or another Ecosys product. Posted at once, without maker-checker.

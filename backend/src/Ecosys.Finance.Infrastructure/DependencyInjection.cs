@@ -47,6 +47,9 @@ public static class DependencyInjection
         services.TryAddSingleton<Services.Etims.IEtimsClient, Services.Etims.StubEtimsClient>();
         services.AddScoped<Services.Etims.EtimsService>();
         services.AddScoped<Services.Migration.ImportService>();
+        services.AddScoped<Services.Ledger.RecurringJournalService>();
+        services.AddScoped<Services.Scheduling.IScheduledJob>(sp => sp.GetRequiredService<Services.Ledger.RecurringJournalService>());
+        services.AddScoped<Services.Ledger.RevaluationService>();
         return services;
     }
 

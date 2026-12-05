@@ -24,7 +24,8 @@ public sealed record DocumentPosting(
     string Description,
     string? Reference,
     IReadOnlyList<JournalLineSpec> Lines,
-    JournalType Type = JournalType.System);
+    JournalType Type = JournalType.System,
+    DateOnly? AutoReverseOn = null);
 
 /// <summary>
 /// The one way into the general ledger. Every posting, from any module, runs in a database transaction that:
@@ -56,8 +57,24 @@ public sealed class PostingEngine(
         await approvals.EnsureCanApproveAsync(companyId, ApprovalDocumentType.ManualJournal, user.UserId,
             journal.Balance.BaseDebit, company.BaseCurrency, ct);
 
-        await ExecuteInTransactionAsync(() => PostCoreAsync(journal, company, ct), ct);
+        await ExecuteInTransactionAsync(async () =>
+        {
+            await PostCoreAsync(journal, company, ct);
+            await AutoReverseAsync(company, journal, ct);
+        }, ct);
         return journal;
+    }
+
+    /// <summary>
+    /// Posts the reversal of an accrual or prepayment in the same transaction as the journal, dated its reversal day.
+    /// If that day's period is missing or closed, the journal does not post either.
+    /// </summary>
+    private async Task AutoReverseAsync(Company company, JournalEntry journal, CancellationToken ct)
+    {
+        if (journal.AutoReverseOn is not { } date) return;
+        var reversal = JournalEntry.CreateReversal(journal, date, "Automatic reversal", user.UserId, clock.GetUtcNow());
+        db.JournalEntries.Add(reversal);
+        await PostCoreAsync(reversal, company, ct);
     }
 
     /// <summary>
@@ -113,8 +130,10 @@ public sealed class PostingEngine(
             posting.Reference, user.UserId, clock.GetUtcNow());
         journal.SetSource(posting.SourceSystem, posting.SourceReference, posting.IdempotencyKey, Hash(posting.IdempotencyKey));
         journal.ReplaceLines(posting.Lines, await companies.CurrenciesAsync(company, ct));
+        journal.SetAutoReverse(posting.AutoReverseOn);
         db.JournalEntries.Add(journal);
         await PostCoreAsync(journal, company, ct);
+        await AutoReverseAsync(company, journal, ct);
         return journal;
     }
 

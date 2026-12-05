@@ -36,7 +36,11 @@ public sealed record PartyStatementLine(DateOnly Date, string Type, string? Numb
 public sealed record PartyStatement(Guid PartyId, string Code, string Name, string CurrencyCode, DateOnly From, DateOnly To,
     decimal OpeningBalance, IReadOnlyList<PartyStatementLine> Lines, decimal ClosingBalance, AgeingBuckets Ageing);
 
-public sealed record ControlReconciliationRow(Guid AccountId, string AccountCode, string AccountName, decimal SubLedger, decimal GeneralLedger, decimal Difference);
+/// <summary>
+/// Revaluation is the unrealised exchange adjustment posted to the control account at a period end (and reversed the
+/// next day). It explains part of the general ledger balance that the sub-ledger, at historical rates, does not carry.
+/// </summary>
+public sealed record ControlReconciliationRow(Guid AccountId, string AccountCode, string AccountName, decimal SubLedger, decimal GeneralLedger, decimal Difference, decimal Revaluation = 0m);
 
 public sealed record ControlReconciliation(Guid CompanyId, TradeLedger Ledger, DateOnly AsOf, IReadOnlyList<ControlReconciliationRow> Rows, bool IsReconciled);
 
@@ -129,6 +133,7 @@ public sealed class TradeReports(FinanceDbContext db, CompanyContext companies, 
         var accountIds = subLedger.Keys.Union(partyControls).ToList();
         var accounts = await db.Accounts.AsNoTracking().Where(a => accountIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
         var balances = await statements.BalancesAsync(companyId, null, asOf, excludeClosing: false, ct);
+        var revaluation = await RevaluationBalancesAsync(companyId, accountIds, asOf, ct);
 
         // Receivables are debit balances; payables are credit balances, shown positive.
         var sign = ledger == TradeLedger.Receivables ? 1m : -1m;
@@ -136,9 +141,27 @@ public sealed class TradeReports(FinanceDbContext db, CompanyContext companies, 
         {
             var sub = subLedger.GetValueOrDefault(id);
             var gl = sign * balances.GetValueOrDefault(id);
-            return new ControlReconciliationRow(id, accounts[id].Code, accounts[id].Name, sub, gl, gl - sub);
+            var reval = sign * revaluation.GetValueOrDefault(id);
+            return new ControlReconciliationRow(id, accounts[id].Code, accounts[id].Name, sub, gl, gl - sub - reval, reval);
         }).OrderBy(r => r.AccountCode).ToList();
         return new ControlReconciliation(companyId, ledger, asOf, rows, rows.All(r => r.Difference == 0));
+    }
+
+    /// <summary>Net debit posted to each account by revaluation journals and their reversals up to the date.</summary>
+    private async Task<Dictionary<Guid, decimal>> RevaluationBalancesAsync(Guid companyId, List<Guid> accountIds, DateOnly asOf, CancellationToken ct)
+    {
+        var prefix = Services.Ledger.RevaluationService.KeyPrefix;
+        var revaluations = db.JournalEntries.Where(j => j.CompanyId == companyId && j.IdempotencyKey != null && j.IdempotencyKey.StartsWith(prefix));
+        return await (
+                from line in db.JournalLines
+                join journal in db.JournalEntries on line.JournalEntryId equals journal.Id
+                where journal.CompanyId == companyId && journal.Status == Domain.Journals.JournalStatus.Posted && journal.EntryDate <= asOf
+                    && accountIds.Contains(line.AccountId)
+                    && ((journal.IdempotencyKey != null && journal.IdempotencyKey.StartsWith(prefix))
+                        || revaluations.Any(r => r.Id == journal.ReversesJournalId))
+                group line by line.AccountId into g
+                select new { g.Key, Net = g.Sum(l => l.BaseDebit - l.BaseCredit) })
+            .ToDictionaryAsync(x => x.Key, x => x.Net, ct);
     }
 
     private static string DocumentType(TradeLedger ledger, TradeDocumentKind kind) => (ledger, kind) switch
@@ -149,17 +172,17 @@ public sealed class TradeReports(FinanceDbContext db, CompanyContext companies, 
     };
 
     /// <summary>Every item open at the date, with what was outstanding on it then.</summary>
-    private async Task<List<OpenItem>> SnapshotAsync(Guid companyId, TradeLedger ledger, DateOnly asOf, Guid? partyId, CancellationToken ct)
+    internal async Task<List<OpenItem>> SnapshotAsync(Guid companyId, TradeLedger ledger, DateOnly asOf, Guid? partyId, CancellationToken ct)
     {
         var documents = await db.TradeDocuments.AsNoTracking()
             .Where(d => d.CompanyId == companyId && d.Ledger == ledger && d.Date <= asOf && (partyId == null || d.PartyId == partyId)
                 && (d.Status == DocumentStatus.Posted || (d.Status == DocumentStatus.Voided && d.VoidDate > asOf)))
-            .Select(d => new { d.Id, d.PartyId, d.Kind, d.Number, d.Reference, d.Date, d.DueDate, d.Total, d.BaseTotal, ControlAccountId = d.ControlAccountId!.Value })
+            .Select(d => new { d.Id, d.PartyId, d.Kind, d.Number, d.Reference, d.Date, d.DueDate, d.Total, d.BaseTotal, d.CurrencyCode, ControlAccountId = d.ControlAccountId!.Value })
             .ToListAsync(ct);
         var settlements = await db.Settlements.AsNoTracking()
             .Where(s => s.CompanyId == companyId && s.Ledger == ledger && s.Date <= asOf && (partyId == null || s.PartyId == partyId)
                 && (s.Status == DocumentStatus.Posted || (s.Status == DocumentStatus.Voided && s.VoidDate > asOf)))
-            .Select(s => new { s.Id, s.PartyId, s.Number, s.Reference, s.Date, Total = s.CashAmount + s.WithholdingAmount, s.BaseTotal, ControlAccountId = s.ControlAccountId!.Value })
+            .Select(s => new { s.Id, s.PartyId, s.Number, s.Reference, s.Date, Total = s.CashAmount + s.WithholdingAmount, s.BaseTotal, s.CurrencyCode, ControlAccountId = s.ControlAccountId!.Value })
             .ToListAsync(ct);
         var allocations = await db.Allocations.AsNoTracking()
             .Where(a => a.CompanyId == companyId && a.Ledger == ledger && a.Date <= asOf && (partyId == null || a.PartyId == partyId)
@@ -185,22 +208,23 @@ public sealed class TradeReports(FinanceDbContext db, CompanyContext companies, 
             var (amount, baseAmount) = applied.GetValueOrDefault(d.Id);
             if (d.Total == amount && d.BaseTotal == baseAmount) continue;
             items.Add(new OpenItem(d.Id, d.PartyId, d.ControlAccountId, d.Kind == TradeDocumentKind.Invoice ? DocumentType(ledger, d.Kind) : "Credit note",
-                d.Kind == TradeDocumentKind.CreditNote, d.Number, d.Reference, d.Date, d.DueDate, d.Total - amount, d.BaseTotal - baseAmount));
+                d.Kind == TradeDocumentKind.CreditNote, d.Number, d.Reference, d.Date, d.DueDate, d.Total - amount, d.BaseTotal - baseAmount, d.CurrencyCode));
         }
         foreach (var s in settlements)
         {
             var (amount, baseAmount) = applied.GetValueOrDefault(s.Id);
             if (s.Total == amount && s.BaseTotal == baseAmount) continue;
             items.Add(new OpenItem(s.Id, s.PartyId, s.ControlAccountId, ledger == TradeLedger.Receivables ? "Receipt" : "Payment",
-                true, s.Number, s.Reference, s.Date, s.Date, s.Total - amount, s.BaseTotal - baseAmount));
+                true, s.Number, s.Reference, s.Date, s.Date, s.Total - amount, s.BaseTotal - baseAmount, s.CurrencyCode));
         }
         return items;
     }
 
-    private sealed record OpenItem(Guid Id, Guid PartyId, Guid ControlAccountId, string Type, bool IsCredit, string? Number, string? Reference,
-        DateOnly Date, DateOnly DueDate, decimal Outstanding, decimal BaseOutstanding)
+    internal sealed record OpenItem(Guid Id, Guid PartyId, Guid ControlAccountId, string Type, bool IsCredit, string? Number, string? Reference,
+        DateOnly Date, DateOnly DueDate, decimal Outstanding, decimal BaseOutstanding, string CurrencyCode)
     {
         public decimal SignedBase => IsCredit ? -BaseOutstanding : BaseOutstanding;
+        public decimal SignedOutstanding => IsCredit ? -Outstanding : Outstanding;
 
         public AgeingBuckets Buckets(DateOnly asOf, Func<OpenItem, decimal> amount) =>
             IsCredit ? AgeingBuckets.Zero with { Unapplied = amount(this) } : AgeingBuckets.For(asOf.DayNumber - DueDate.DayNumber, amount(this));

@@ -29,6 +29,7 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<NumberSeries> NumberSeries => Set<NumberSeries>();
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
+    public DbSet<RecurringJournal> RecurringJournals => Set<RecurringJournal>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<Domain.Tax.TaxCode> TaxCodes => Set<Domain.Tax.TaxCode>();
     public DbSet<Domain.Tax.TaxRate> TaxRates => Set<Domain.Tax.TaxRate>();

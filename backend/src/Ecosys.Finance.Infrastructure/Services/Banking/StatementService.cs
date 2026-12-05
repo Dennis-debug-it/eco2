@@ -172,7 +172,7 @@ public sealed class StatementService(
             from line in db.JournalLines.AsNoTracking()
             join journal in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals journal.Id
             where journal.CompanyId == companyId && journal.Status == JournalStatus.Posted
-                && line.AccountId == bank.GlAccountId && line.CurrencyCode == bank.CurrencyCode
+                && line.AccountId == bank.GlAccountId && line.CurrencyCode == bank.CurrencyCode && !line.IsBaseOnly
             select new { line, journal };
         if (from is { } f) query = query.Where(x => x.journal.EntryDate >= f);
         if (to is { } t) query = query.Where(x => x.journal.EntryDate <= t);

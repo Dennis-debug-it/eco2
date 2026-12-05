@@ -75,10 +75,10 @@ public sealed record PeriodStatusChangeResponse(Guid Id, PeriodStatus FromStatus
 
 public sealed record JournalLineResponse(
     Guid Id, int LineNumber, Guid AccountId, Guid? BranchId, string? Description, string CurrencyCode,
-    decimal ExchangeRate, decimal Debit, decimal Credit, decimal BaseDebit, decimal BaseCredit)
+    decimal ExchangeRate, decimal Debit, decimal Credit, decimal BaseDebit, decimal BaseCredit, bool IsBaseOnly = false)
 {
     public static JournalLineResponse From(JournalLine l) =>
-        new(l.Id, l.LineNumber, l.AccountId, l.BranchId, l.Description, l.CurrencyCode, l.ExchangeRate, l.Debit, l.Credit, l.BaseDebit, l.BaseCredit);
+        new(l.Id, l.LineNumber, l.AccountId, l.BranchId, l.Description, l.CurrencyCode, l.ExchangeRate, l.Debit, l.Credit, l.BaseDebit, l.BaseCredit, l.IsBaseOnly);
 }
 
 public sealed record JournalResponse(
@@ -103,14 +103,16 @@ public sealed record JournalResponse(
     DateTimeOffset? PostedAt,
     decimal TotalBaseDebit,
     decimal TotalBaseCredit,
-    IReadOnlyList<JournalLineResponse> Lines)
+    IReadOnlyList<JournalLineResponse> Lines,
+    DateOnly? AutoReverseOn = null)
 {
     public static JournalResponse From(JournalEntry j) => new(
         j.Id, j.Number, j.Type, j.Status, j.EntryDate, j.PeriodId, j.Description, j.Reference,
         j.SourceSystem, j.SourceReference, j.IdempotencyKey, j.ReversesJournalId, j.ReversalReason,
         j.CreatedBy, j.CreatedAt, j.SubmittedBy, j.SubmittedAt, j.PostedBy, j.PostedAt,
         j.Balance.BaseDebit, j.Balance.BaseCredit,
-        j.Lines.OrderBy(l => l.LineNumber).Select(JournalLineResponse.From).ToList());
+        j.Lines.OrderBy(l => l.LineNumber).Select(JournalLineResponse.From).ToList(),
+        j.AutoReverseOn);
 }
 
 public sealed record AuditEntryResponse(Guid Id, string EntityType, string EntityId, string Action, string Changes, string UserId, DateTimeOffset OccurredAt)

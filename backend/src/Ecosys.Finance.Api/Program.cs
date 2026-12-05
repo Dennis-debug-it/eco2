@@ -22,6 +22,7 @@ if (builder.Configuration.GetValue("BackgroundJobs:Enabled", true))
 {
     builder.Services.AddHostedService<Ecosys.Finance.Infrastructure.Services.Banking.MpesaRetryService>();
     builder.Services.AddHostedService<Ecosys.Finance.Infrastructure.Services.Etims.EtimsOutboxService>();
+    builder.Services.AddHostedService<Ecosys.Finance.Infrastructure.Services.Scheduling.SchedulerService>();
 }
 
 builder.Services.AddControllers()
