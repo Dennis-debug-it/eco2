@@ -40,11 +40,15 @@ public static class Permissions
     /// <summary>Complete a bank reconciliation, which locks the matches up to its date.</summary>
     public const string CashReconcile = "finance.cash.reconcile";
 
+    /// <summary>Upload, validate and commit data migration files: masters, open items and opening balances.</summary>
+    public const string MigrationManage = "finance.migration.manage";
+
     public static readonly IReadOnlyList<string> Every =
     [
         SetupManage, AccountsManage, PeriodsClose, PeriodsReopen, JournalsCreate,
         JournalsApprove, JournalsReverse, PostingsSystem, LedgerView, AuditView, TaxManage, YearEndClose,
         ReceivablesManage, ReceivablesCreditOverride, PayablesManage, PayablesApprove, CashManage, CashReconcile,
+        MigrationManage,
     ];
 
     public static bool Has(System.Security.Claims.ClaimsPrincipal user, string permission) =>

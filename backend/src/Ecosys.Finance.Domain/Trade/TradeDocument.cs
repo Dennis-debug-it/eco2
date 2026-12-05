@@ -132,6 +132,9 @@ public sealed class TradeDocument : ITenantOwned
     public string? EtimsReceiptNumber { get; private set; }
     public string? EtimsSignature { get; private set; }
 
+    /// <summary>Set on open items brought over from the previous system: the data migration batch that created it.</summary>
+    public Guid? ImportBatchId { get; private set; }
+
     /// <summary>Optimistic concurrency token (PostgreSQL xmin).</summary>
     public uint Version { get; private set; }
 
@@ -244,6 +247,19 @@ public sealed class TradeDocument : ITenantOwned
         Status = DocumentStatus.Posted;
         PostedBy = Guard.Required(userId, "User", 100);
         PostedAt = now;
+    }
+
+    /// <summary>
+    /// Posts an open item migrated from the previous system under its original number. It was issued (and
+    /// for sales, sent to eTIMS) by that system, so it skips approval and is not queued for eTIMS again.
+    /// </summary>
+    public void MarkMigrated(Guid importBatchId, string legacyNumber, Guid journalId, Guid controlAccountId, string userId,
+        DateTimeOffset now, int baseDecimals)
+    {
+        EnsureDraft();
+        EnsureHasLines();
+        ImportBatchId = importBatchId;
+        MarkPosted(legacyNumber, journalId, controlAccountId, userId, now, baseDecimals);
     }
 
     public void QueueForEtims(long etimsInvoiceNumber)

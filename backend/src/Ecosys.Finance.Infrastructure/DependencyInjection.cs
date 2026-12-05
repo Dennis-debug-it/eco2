@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Banking.MpesaService>();
         services.TryAddSingleton<Services.Etims.IEtimsClient, Services.Etims.StubEtimsClient>();
         services.AddScoped<Services.Etims.EtimsService>();
+        services.AddScoped<Services.Migration.ImportService>();
         return services;
     }
 

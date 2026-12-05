@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using Ecosys.Finance.Domain.Common;
 
 namespace Ecosys.Finance.Infrastructure.Services.Banking;
@@ -23,15 +21,9 @@ public static class StatementCsv
     private static readonly string[] OutNames = ["money out", "debit", "debits", "withdrawn", "withdrawal", "withdrawals"];
     private static readonly string[] BalanceNames = ["balance", "running balance", "closing balance"];
 
-    private static readonly string[] DateFormats =
-    [
-        "yyyy-MM-dd", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-ddTHH:mm:ss", "dd/MM/yyyy", "dd/MM/yyyy HH:mm:ss", "dd/MM/yyyy HH:mm",
-        "d/M/yyyy", "dd-MM-yyyy", "dd.MM.yyyy", "dd MMM yyyy", "d MMM yyyy", "dd-MMM-yyyy", "dd-MMM-yy",
-    ];
-
     public static List<ParsedStatementLine> Parse(string text)
     {
-        var rows = ReadRows(text);
+        var rows = Csv.ReadRows(text);
         if (rows.Count < 2) throw new DomainException("validation", "The file has no statement lines.");
         if (rows.Count > MaxRows + 1) throw new DomainException("validation", $"A file can have at most {MaxRows} lines.");
 
@@ -73,55 +65,7 @@ public static class StatementCsv
         return lines;
     }
 
-    private static DateOnly Date(string? text)
-    {
-        if (text is null) throw new FormatException("the date is empty.");
-        if (DateTime.TryParseExact(text, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var value))
-            return DateOnly.FromDateTime(value);
-        throw new FormatException($"'{text}' is not a date.");
-    }
+    private static DateOnly Date(string? text) => Csv.Date(text);
 
-    private static decimal? Number(string? text)
-    {
-        if (text is null) return null;
-        var cleaned = text.Replace(",", "").Replace(" ", "").Replace("KES", "", StringComparison.OrdinalIgnoreCase);
-        var negative = cleaned.StartsWith('(') && cleaned.EndsWith(')');
-        if (negative) cleaned = cleaned[1..^1];
-        if (cleaned.EndsWith("CR", StringComparison.OrdinalIgnoreCase)) cleaned = cleaned[..^2];
-        if (cleaned.EndsWith("DR", StringComparison.OrdinalIgnoreCase)) { cleaned = cleaned[..^2]; negative = !negative; }
-        if (!decimal.TryParse(cleaned, NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
-            throw new FormatException($"'{text}' is not an amount.");
-        return negative ? -value : value;
-    }
-
-    /// <summary>RFC 4180: commas, quoted fields with doubled quotes, line breaks inside quotes.</summary>
-    private static List<List<string>> ReadRows(string text)
-    {
-        var rows = new List<List<string>>();
-        var row = new List<string>();
-        var field = new StringBuilder();
-        var quoted = false;
-        for (var i = 0; i < text.Length; i++)
-        {
-            var c = text[i];
-            if (quoted)
-            {
-                if (c == '"' && i + 1 < text.Length && text[i + 1] == '"') { field.Append('"'); i++; }
-                else if (c == '"') quoted = false;
-                else field.Append(c);
-                continue;
-            }
-            switch (c)
-            {
-                case '"': quoted = true; break;
-                case ',': row.Add(field.ToString()); field.Clear(); break;
-                case '\r': break;
-                case '\n': row.Add(field.ToString()); field.Clear(); rows.Add(row); row = []; break;
-                case '﻿' when i == 0: break;
-                default: field.Append(c); break;
-            }
-        }
-        if (field.Length > 0 || row.Count > 0) { row.Add(field.ToString()); rows.Add(row); }
-        return rows;
-    }
+    private static decimal? Number(string? text) => Csv.Amount(text);
 }

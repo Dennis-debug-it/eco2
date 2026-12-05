@@ -78,6 +78,7 @@ internal sealed class TradeDocumentConfiguration : IEntityTypeConfiguration<Trad
         b.Property(x => x.Reference).HasMaxLength(100);
         b.Property(x => x.Description).HasMaxLength(500);
         b.Amount(x => x.NetAmount, x => x.TaxAmount, x => x.Total, x => x.BaseTotal, x => x.AllocatedAmount, x => x.AllocatedBase);
+        b.HasOne<Domain.Migration.ImportBatch>().WithMany().HasForeignKey(x => x.ImportBatchId).OnDelete(DeleteBehavior.Restrict);
         b.Property(x => x.CreatedBy).HasMaxLength(100);
         b.Property(x => x.SubmittedBy).HasMaxLength(100);
         b.Property(x => x.PostedBy).HasMaxLength(100);

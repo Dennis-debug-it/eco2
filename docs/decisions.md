@@ -63,14 +63,13 @@ Why: row-level security gives database-enforced isolation without the migration 
 
 ## 6. Data migration
 
-**Decided: in the first release.**
+**Implemented in the first release**, except monthly history (Decided).
 
-- CSV templates for: chart of accounts, customers, suppliers, opening trial balance, open receivables and payables items, and (Professional) the fixed asset register.
-- Import is staged: upload, validate, preview, then commit. Nothing posts until the whole file is valid.
-- Open receivable and payable items must add up to the opening balances of their control accounts, or the import is refused.
-- History is migrated as monthly account balances for up to two prior years, enough for comparatives and budgets. Transaction-level history stays in the old system, archived read-only.
-
-Opening balances and open items are implemented. Other templates follow.
+- CSV templates (download from `GET /imports/templates/{kind}`) for the chart of accounts, customers, suppliers, open receivables, open payables and the opening trial balance. The fixed asset register follows with Fixed Assets (Professional).
+- Import is staged: upload, validate, preview, then commit. Validation is a dry run: every row goes through the same services and posting engine as live work, inside a transaction that is rolled back, so the preview cannot disagree with the commit. Nothing posts until the whole file is valid, and the commit checks the file again against the current books.
+- Open items keep their original numbers, dates and due dates, so ageing and statements carry on from the old system. Their journals are dated the opening date and post the control account against a migration clearing account (the company's suspense account). Sales invoices are not sent to eTIMS again.
+- The opening trial balance posts once per company. Its control account lines go to the clearing account, and it is refused unless each control account equals its migrated open items, so the clearing account nets to zero. Foreign-currency bank accounts carry their foreign balance.
+- History as monthly account balances for up to two prior years, for comparatives and budgets, is Decided: it needs the prior fiscal years set up and will post one journal per month. Transaction-level history stays in the old system, archived read-only.
 
 ## 7. Consolidation and intercompany
 

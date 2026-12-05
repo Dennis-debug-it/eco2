@@ -59,6 +59,9 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     /// <summary>Not tenant-owned: tells background jobs which tenants to visit.</summary>
     public DbSet<JobTenant> JobTenants => Set<JobTenant>();
 
+    // Data migration
+    public DbSet<Domain.Migration.ImportBatch> ImportBatches => Set<Domain.Migration.ImportBatch>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(FinanceDbContext).Assembly);
