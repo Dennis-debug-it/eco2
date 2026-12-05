@@ -19,7 +19,8 @@ public sealed class Account : ITenantOwned
         Guid? parentId,
         bool isPostable,
         bool isControlAccount,
-        string? currencyCode)
+        string? currencyCode,
+        AccountCategory? category = null)
     {
         if (isControlAccount && !isPostable)
             throw new DomainException("validation", "A control account must be postable.");
@@ -31,6 +32,7 @@ public sealed class Account : ITenantOwned
             Code = Guard.Required(code, "Account code", 30),
             Name = Guard.Required(name, "Account name", 200),
             Type = type,
+            Category = AccountCategories.Validate(type, category),
             ParentId = parentId,
             IsPostable = isPostable,
             IsControlAccount = isControlAccount,
@@ -45,6 +47,9 @@ public sealed class Account : ITenantOwned
     public string Code { get; private set; } = null!;
     public string Name { get; private set; } = null!;
     public AccountType Type { get; private set; }
+
+    /// <summary>Statement line the account rolls up to.</summary>
+    public AccountCategory Category { get; private set; }
     public Guid? ParentId { get; private set; }
     public bool IsPostable { get; private set; }
     public bool IsControlAccount { get; private set; }
@@ -55,6 +60,8 @@ public sealed class Account : ITenantOwned
     public bool IsActive { get; private set; }
 
     public void Rename(string name) => Name = Guard.Required(name, "Account name", 200);
+
+    public void SetCategory(AccountCategory? category) => Category = AccountCategories.Validate(Type, category);
 
     public void SetParent(Guid? parentId)
     {

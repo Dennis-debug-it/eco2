@@ -43,8 +43,19 @@ public sealed class AccountsController(AccountService accounts, LedgerReports re
 
 [ApiController]
 [Route("api/v1/companies/{companyId:guid}")]
-public sealed class PeriodsController(PeriodService periods) : ControllerBase
+public sealed class PeriodsController(PeriodService periods, YearEndService yearEnd) : ControllerBase
 {
+    /// <summary>Year-end close: moves the year's profit or loss to retained earnings and closes the last period.</summary>
+    [HttpPost("fiscal-years/{fiscalYearId:guid}/close")]
+    [Authorize(Permissions.YearEndClose)]
+    public async Task<FiscalYearResponse> CloseYear(Guid companyId, Guid fiscalYearId, CancellationToken ct) =>
+        FiscalYearResponse.From(await yearEnd.CloseAsync(companyId, fiscalYearId, ct));
+
+    [HttpPost("fiscal-years/{fiscalYearId:guid}/reopen")]
+    [Authorize(Permissions.YearEndClose)]
+    public async Task<FiscalYearResponse> ReopenYear(Guid companyId, Guid fiscalYearId, PeriodStatusRequest request, CancellationToken ct) =>
+        FiscalYearResponse.From(await yearEnd.ReopenAsync(companyId, fiscalYearId, request.Reason, ct));
+
     [HttpGet("fiscal-years")]
     [Authorize(Permissions.LedgerView)]
     public async Task<IEnumerable<FiscalYearResponse>> ListYears(Guid companyId, CancellationToken ct) =>
@@ -73,8 +84,18 @@ public sealed class PeriodsController(PeriodService periods) : ControllerBase
 
 [ApiController]
 [Route("api/v1/companies/{companyId:guid}/reports")]
-public sealed class ReportsController(LedgerReports reports) : ControllerBase
+public sealed class ReportsController(LedgerReports reports, FinancialStatements statements) : ControllerBase
 {
+    [HttpGet("profit-and-loss")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<ProfitAndLoss> ProfitAndLoss(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        statements.ProfitAndLossAsync(companyId, from, to, ct);
+
+    [HttpGet("balance-sheet")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<BalanceSheet> BalanceSheet(Guid companyId, [FromQuery] DateOnly asOf, CancellationToken ct) =>
+        statements.BalanceSheetAsync(companyId, asOf, ct);
+
     /// <summary>Trial balance as at a date. With "from", movements are shown for that range too.</summary>
     [HttpGet("trial-balance")]
     [Authorize(Permissions.LedgerView)]

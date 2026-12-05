@@ -33,6 +33,12 @@ internal static class DatabaseFacadeExtensions
         }
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        return await reader.ReadAsync(cancellationToken) ? map(reader) : default;
+        // Multi-statement SQL: return the first row of the first result set that has one.
+        do
+        {
+            if (await reader.ReadAsync(cancellationToken)) return map(reader);
+        }
+        while (await reader.NextResultAsync(cancellationToken));
+        return default;
     }
 }

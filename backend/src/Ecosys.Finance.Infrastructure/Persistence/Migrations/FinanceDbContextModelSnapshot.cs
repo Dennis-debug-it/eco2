@@ -22,6 +22,50 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ecosys.Finance.Domain.Approvals.ApprovalLimit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("document_type");
+
+                    b.Property<decimal>("MaxAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("max_amount");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_approval_limits");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_approval_limits_company_id");
+
+                    b.HasIndex("TenantId", "CompanyId", "DocumentType", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_approval_limits_tenant_id_company_id_document_type_user_id");
+
+                    b.ToTable("approval_limits", (string)null);
+                });
+
             modelBuilder.Entity("Ecosys.Finance.Domain.Audit.AuditEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -320,6 +364,12 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("category");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -454,6 +504,10 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("ClosingJournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closing_journal_id");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
@@ -461,6 +515,10 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date")
                         .HasColumnName("end_date");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_closed");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -478,6 +536,9 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_fiscal_years");
+
+                    b.HasIndex("ClosingJournalId")
+                        .HasDatabaseName("ix_fiscal_years_closing_journal_id");
 
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_fiscal_years_company_id");
@@ -663,15 +724,39 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("ExchangeGainLossAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exchange_gain_loss_account_id");
+
+                    b.Property<bool>("IsWithholdingVatAgent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_withholding_vat_agent");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<Guid?>("PayablesAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payables_account_id");
+
+                    b.Property<Guid?>("ReceivablesAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receivables_account_id");
+
+                    b.Property<Guid?>("RetainedEarningsAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("retained_earnings_account_id");
+
                     b.Property<Guid?>("RoundingAccountId")
                         .HasColumnType("uuid")
                         .HasColumnName("rounding_account_id");
+
+                    b.Property<Guid?>("SuspenseAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("suspense_account_id");
 
                     b.Property<string>("TaxPin")
                         .HasMaxLength(20)
@@ -682,14 +767,36 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<Guid?>("WithholdingVatTaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("withholding_vat_tax_code_id");
+
                     b.HasKey("Id")
                         .HasName("pk_companies");
 
                     b.HasIndex("BaseCurrency")
                         .HasDatabaseName("ix_companies_base_currency");
 
+                    b.HasIndex("ExchangeGainLossAccountId")
+                        .HasDatabaseName("ix_companies_exchange_gain_loss_account_id");
+
+                    b.HasIndex("PayablesAccountId")
+                        .HasDatabaseName("ix_companies_payables_account_id");
+
+                    b.HasIndex("ReceivablesAccountId")
+                        .HasDatabaseName("ix_companies_receivables_account_id");
+
+                    b.HasIndex("RetainedEarningsAccountId")
+                        .HasDatabaseName("ix_companies_retained_earnings_account_id");
+
                     b.HasIndex("RoundingAccountId")
                         .HasDatabaseName("ix_companies_rounding_account_id");
+
+                    b.HasIndex("SuspenseAccountId")
+                        .HasDatabaseName("ix_companies_suspense_account_id");
+
+                    b.HasIndex("WithholdingVatTaxCodeId")
+                        .HasDatabaseName("ix_companies_withholding_vat_tax_code_id");
 
                     b.HasIndex("TenantId", "Code")
                         .IsUnique()
@@ -858,6 +965,122 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                     b.ToTable("exchange_rates", (string)null);
                 });
 
+            modelBuilder.Entity("Ecosys.Finance.Domain.Tax.TaxCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("EtimsTaxType")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("etims_tax_type");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("PurchaseAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_account_id");
+
+                    b.Property<Guid?>("SalesAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sales_account_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("VatTreatment")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("vat_treatment");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tax_codes");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_tax_codes_company_id");
+
+                    b.HasIndex("PurchaseAccountId")
+                        .HasDatabaseName("ix_tax_codes_purchase_account_id");
+
+                    b.HasIndex("SalesAccountId")
+                        .HasDatabaseName("ix_tax_codes_sales_account_id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tax_codes_tenant_id_company_id_code");
+
+                    b.ToTable("tax_codes", (string)null);
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Tax.TaxRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<decimal>("RatePercent")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("rate_percent");
+
+                    b.Property<Guid>("TaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tax_code_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tax_rates");
+
+                    b.HasIndex("TaxCodeId", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tax_rates_tax_code_id_effective_from");
+
+                    b.ToTable("tax_rates", (string)null);
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Approvals.ApprovalLimit", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_approval_limits_companies_company_id");
+                });
+
             modelBuilder.Entity("Ecosys.Finance.Domain.Journals.JournalEntry", b =>
                 {
                     b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
@@ -944,6 +1167,12 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Ecosys.Finance.Domain.Periods.FiscalYear", b =>
                 {
+                    b.HasOne("Ecosys.Finance.Domain.Journals.JournalEntry", null)
+                        .WithMany()
+                        .HasForeignKey("ClosingJournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_fiscal_years_journal_entries_closing_journal_id");
+
                     b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
                         .WithMany()
                         .HasForeignKey("CompanyId")
@@ -993,9 +1222,45 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
 
                     b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
                         .WithMany()
+                        .HasForeignKey("ExchangeGainLossAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_companies_accounts_exchange_gain_loss_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("PayablesAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_companies_accounts_payables_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ReceivablesAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_companies_accounts_receivables_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("RetainedEarningsAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_companies_accounts_retained_earnings_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
                         .HasForeignKey("RoundingAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_companies_accounts_rounding_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("SuspenseAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_companies_accounts_suspense_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Tax.TaxCode", null)
+                        .WithMany()
+                        .HasForeignKey("WithholdingVatTaxCodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_companies_tax_codes_withholding_vat_tax_code_id");
                 });
 
             modelBuilder.Entity("Ecosys.Finance.Domain.Setup.ExchangeRate", b =>
@@ -1022,6 +1287,38 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_exchange_rates_currencies_to_currency");
                 });
 
+            modelBuilder.Entity("Ecosys.Finance.Domain.Tax.TaxCode", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Setup.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tax_codes_companies_company_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_tax_codes_accounts_purchase_account_id");
+
+                    b.HasOne("Ecosys.Finance.Domain.Ledger.Account", null)
+                        .WithMany()
+                        .HasForeignKey("SalesAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_tax_codes_accounts_sales_account_id");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Tax.TaxRate", b =>
+                {
+                    b.HasOne("Ecosys.Finance.Domain.Tax.TaxCode", null)
+                        .WithMany("Rates")
+                        .HasForeignKey("TaxCodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tax_rates_tax_codes_tax_code_id");
+                });
+
             modelBuilder.Entity("Ecosys.Finance.Domain.Journals.JournalEntry", b =>
                 {
                     b.Navigation("Lines");
@@ -1030,6 +1327,11 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Ecosys.Finance.Domain.Periods.FiscalYear", b =>
                 {
                     b.Navigation("Periods");
+                });
+
+            modelBuilder.Entity("Ecosys.Finance.Domain.Tax.TaxCode", b =>
+                {
+                    b.Navigation("Rates");
                 });
 #pragma warning restore 612, 618
         }

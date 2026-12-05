@@ -2,7 +2,18 @@ using Ecosys.Finance.Domain.Ledger;
 
 namespace Ecosys.Finance.Infrastructure.Services;
 
-public sealed record CreateCompanyRequest(string Code, string Name, string BaseCurrency, string? TaxPin);
+/// <summary>Template "kenya-sme" seeds a chart of accounts, tax codes and default accounts.</summary>
+public sealed record CreateCompanyRequest(string Code, string Name, string BaseCurrency, string? TaxPin, string? Template = null);
+
+public sealed record CompanySettingsRequest(
+    Guid? ReceivablesAccountId,
+    Guid? PayablesAccountId,
+    Guid? RetainedEarningsAccountId,
+    Guid? ExchangeGainLossAccountId,
+    Guid? SuspenseAccountId,
+    Guid? RoundingAccountId,
+    bool IsWithholdingVatAgent,
+    Guid? WithholdingVatTaxCodeId);
 
 public sealed record UpdateCompanyRequest(string Name, string? TaxPin, Guid? RoundingAccountId);
 
@@ -19,9 +30,10 @@ public sealed record CreateAccountRequest(
     Guid? ParentId,
     bool IsPostable = true,
     bool IsControlAccount = false,
-    string? CurrencyCode = null);
+    string? CurrencyCode = null,
+    AccountCategory? Category = null);
 
-public sealed record UpdateAccountRequest(string Name, Guid? ParentId, bool IsActive);
+public sealed record UpdateAccountRequest(string Name, Guid? ParentId, bool IsActive, AccountCategory? Category = null);
 
 public sealed record CreateFiscalYearRequest(string Name, DateOnly StartDate, DateOnly EndDate);
 

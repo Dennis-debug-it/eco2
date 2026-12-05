@@ -22,4 +22,7 @@ public enum JournalType
 
     /// <summary>Reverses a posted journal line by line.</summary>
     Reversal,
+
+    /// <summary>Year-end close: moves revenue and expense balances to retained earnings. Excluded from profit and loss.</summary>
+    Closing,
 }

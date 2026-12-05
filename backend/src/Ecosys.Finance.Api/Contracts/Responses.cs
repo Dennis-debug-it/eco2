@@ -13,9 +13,30 @@ public sealed record CurrencyResponse(string Code, string Name, int DecimalPlace
     public static CurrencyResponse From(Currency c) => new(c.Code, c.Name, c.DecimalPlaces);
 }
 
-public sealed record CompanyResponse(Guid Id, string Code, string Name, string BaseCurrency, string? TaxPin, Guid? RoundingAccountId, DateTimeOffset CreatedAt)
+public sealed record CompanyResponse(
+    Guid Id, string Code, string Name, string BaseCurrency, string? TaxPin, DateTimeOffset CreatedAt,
+    Guid? ReceivablesAccountId, Guid? PayablesAccountId, Guid? RetainedEarningsAccountId, Guid? ExchangeGainLossAccountId,
+    Guid? SuspenseAccountId, Guid? RoundingAccountId, bool IsWithholdingVatAgent, Guid? WithholdingVatTaxCodeId)
 {
-    public static CompanyResponse From(Company c) => new(c.Id, c.Code, c.Name, c.BaseCurrency, c.TaxPin, c.RoundingAccountId, c.CreatedAt);
+    public static CompanyResponse From(Company c) => new(c.Id, c.Code, c.Name, c.BaseCurrency, c.TaxPin, c.CreatedAt,
+        c.ReceivablesAccountId, c.PayablesAccountId, c.RetainedEarningsAccountId, c.ExchangeGainLossAccountId,
+        c.SuspenseAccountId, c.RoundingAccountId, c.IsWithholdingVatAgent, c.WithholdingVatTaxCodeId);
+}
+
+public sealed record TaxRateResponse(DateOnly EffectiveFrom, decimal RatePercent);
+
+public sealed record TaxCodeResponse(
+    Guid Id, string Code, string Name, Domain.Tax.TaxKind Kind, Domain.Tax.VatTreatment? VatTreatment,
+    Guid? SalesAccountId, Guid? PurchaseAccountId, string? EtimsTaxType, bool IsActive, IReadOnlyList<TaxRateResponse> Rates)
+{
+    public static TaxCodeResponse From(Domain.Tax.TaxCode t) => new(t.Id, t.Code, t.Name, t.Kind, t.VatTreatment,
+        t.SalesAccountId, t.PurchaseAccountId, t.EtimsTaxType, t.IsActive,
+        t.Rates.OrderBy(r => r.EffectiveFrom).Select(r => new TaxRateResponse(r.EffectiveFrom, r.RatePercent)).ToList());
+}
+
+public sealed record ApprovalLimitResponse(Guid Id, string UserId, Domain.Approvals.ApprovalDocumentType DocumentType, decimal MaxAmount)
+{
+    public static ApprovalLimitResponse From(Domain.Approvals.ApprovalLimit l) => new(l.Id, l.UserId, l.DocumentType, l.MaxAmount);
 }
 
 public sealed record BranchResponse(Guid Id, string Code, string Name, bool IsActive)
@@ -29,11 +50,11 @@ public sealed record ExchangeRateResponse(Guid Id, string FromCurrency, string T
 }
 
 public sealed record AccountResponse(
-    Guid Id, string Code, string Name, AccountType Type, Guid? ParentId,
+    Guid Id, string Code, string Name, AccountType Type, AccountCategory Category, Guid? ParentId,
     bool IsPostable, bool IsControlAccount, string? CurrencyCode, bool IsActive)
 {
     public static AccountResponse From(Account a) =>
-        new(a.Id, a.Code, a.Name, a.Type, a.ParentId, a.IsPostable, a.IsControlAccount, a.CurrencyCode, a.IsActive);
+        new(a.Id, a.Code, a.Name, a.Type, a.Category, a.ParentId, a.IsPostable, a.IsControlAccount, a.CurrencyCode, a.IsActive);
 }
 
 public sealed record PeriodResponse(Guid Id, int Number, string Name, DateOnly StartDate, DateOnly EndDate, PeriodStatus Status)
@@ -41,10 +62,10 @@ public sealed record PeriodResponse(Guid Id, int Number, string Name, DateOnly S
     public static PeriodResponse From(AccountingPeriod p) => new(p.Id, p.Number, p.Name, p.StartDate, p.EndDate, p.Status);
 }
 
-public sealed record FiscalYearResponse(Guid Id, string Name, DateOnly StartDate, DateOnly EndDate, IReadOnlyList<PeriodResponse> Periods)
+public sealed record FiscalYearResponse(Guid Id, string Name, DateOnly StartDate, DateOnly EndDate, bool IsClosed, Guid? ClosingJournalId, IReadOnlyList<PeriodResponse> Periods)
 {
     public static FiscalYearResponse From(FiscalYear y) =>
-        new(y.Id, y.Name, y.StartDate, y.EndDate, y.Periods.OrderBy(p => p.Number).Select(PeriodResponse.From).ToList());
+        new(y.Id, y.Name, y.StartDate, y.EndDate, y.IsClosed, y.ClosingJournalId, y.Periods.OrderBy(p => p.Number).Select(PeriodResponse.From).ToList());
 }
 
 public sealed record PeriodStatusChangeResponse(Guid Id, PeriodStatus FromStatus, PeriodStatus ToStatus, string? Reason, string ChangedBy, DateTimeOffset ChangedAt)

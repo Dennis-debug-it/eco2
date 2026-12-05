@@ -23,11 +23,16 @@ public static class DependencyInjection
         services.AddScoped<CompanyContext>();
         services.AddScoped<SetupService>();
         services.AddScoped<AccountService>();
+        services.AddScoped<TaxService>();
         services.AddScoped<PeriodService>();
         services.AddScoped<JournalLineResolver>();
         services.AddScoped<JournalService>();
+        services.AddScoped<DocumentNumbering>();
+        services.AddScoped<ApprovalPolicy>();
         services.AddScoped<PostingEngine>();
         services.AddScoped<LedgerReports>();
+        services.AddScoped<FinancialStatements>();
+        services.AddScoped<YearEndService>();
         return services;
     }
 

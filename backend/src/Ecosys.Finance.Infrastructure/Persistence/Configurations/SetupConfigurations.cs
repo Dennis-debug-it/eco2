@@ -41,6 +41,13 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
         b.HasOne<Currency>().WithMany().HasForeignKey(x => x.BaseCurrency).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Domain.Ledger.Account>().WithMany().HasForeignKey(x => x.RoundingAccountId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Domain.Ledger.Account>().WithMany().HasForeignKey(x => x.ReceivablesAccountId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Domain.Ledger.Account>().WithMany().HasForeignKey(x => x.PayablesAccountId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Domain.Ledger.Account>().WithMany().HasForeignKey(x => x.RetainedEarningsAccountId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Domain.Ledger.Account>().WithMany().HasForeignKey(x => x.ExchangeGainLossAccountId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Domain.Ledger.Account>().WithMany().HasForeignKey(x => x.SuspenseAccountId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Domain.Tax.TaxCode>().WithMany().HasForeignKey(x => x.WithholdingVatTaxCodeId).OnDelete(DeleteBehavior.Restrict);
+        b.Ignore(x => x.Accounts);
     }
 }
 

@@ -109,8 +109,8 @@ public sealed class JournalEntry : ITenantOwned
 
     public void SetSource(string sourceSystem, string sourceReference, string idempotencyKey, string requestHash)
     {
-        if (Type != JournalType.System)
-            throw new DomainException("validation", "Only system journals carry a source and idempotency key.");
+        if (Type is not (JournalType.System or JournalType.Closing))
+            throw new DomainException("validation", "Only system and closing journals carry a source and idempotency key.");
         SourceSystem = Guard.Required(sourceSystem, "Source system", 50);
         SourceReference = Guard.Required(sourceReference, "Source reference", 100);
         IdempotencyKey = Guard.Required(idempotencyKey, "Idempotency key", 200);

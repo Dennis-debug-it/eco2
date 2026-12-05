@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Ecosys.Finance.Domain.Approvals;
 using Ecosys.Finance.Domain.Common;
 using Ecosys.Finance.Domain.Journals;
 using Ecosys.Finance.Domain.Periods;
@@ -14,22 +15,34 @@ using Npgsql;
 
 namespace Ecosys.Finance.Infrastructure.Services;
 
+/// <summary>A journal produced by a sub-ledger document (invoice, bill, receipt, payment, transfer).</summary>
+public sealed record DocumentPosting(
+    string SourceSystem,
+    string SourceReference,
+    string IdempotencyKey,
+    DateOnly EntryDate,
+    string Description,
+    string? Reference,
+    IReadOnlyList<JournalLineSpec> Lines,
+    JournalType Type = JournalType.System);
+
 /// <summary>
-/// The one way into the general ledger. Every posting, from any module, runs here in a single
-/// database transaction that:
+/// The one way into the general ledger. Every posting, from any module, runs in a database transaction that:
 /// <list type="number">
 /// <item>finds the period for the entry date and holds a share lock on it, so it cannot close mid-posting;</item>
 /// <item>re-checks every account and branch;</item>
 /// <item>takes the next gap-free number under a row lock;</item>
 /// <item>applies the domain's final balance checks and marks the journal posted.</item>
 /// </list>
-/// A failure at any step rolls everything back, including the number.
+/// A failure at any step rolls everything back, including the number and the source document.
 /// </summary>
 public sealed class PostingEngine(
     FinanceDbContext db,
     CompanyContext companies,
     JournalService journals,
     JournalLineResolver resolver,
+    DocumentNumbering numbering,
+    ApprovalPolicy approvals,
     ICurrentUser user,
     TimeProvider clock)
 {
@@ -40,15 +53,16 @@ public sealed class PostingEngine(
         var journal = await journals.GetAsync(companyId, journalId, ct);
         if (journal.Status == JournalStatus.Posted)
             throw new ConflictException("already_posted", $"Journal {journal.Number} is already posted.");
+        await approvals.EnsureCanApproveAsync(companyId, ApprovalDocumentType.ManualJournal, user.UserId,
+            journal.Balance.BaseDebit, company.BaseCurrency, ct);
 
-        await InTransactionAsync(() => PostCoreAsync(journal, company, ct), ct);
+        await ExecuteInTransactionAsync(() => PostCoreAsync(journal, company, ct), ct);
         return journal;
     }
 
     /// <summary>
-    /// Posts a journal from a sub-ledger or integration in one step. Idempotent: a retry with the same
-    /// key and content returns the original journal (Created is false); the same key with different
-    /// content is refused.
+    /// Posts a journal from an integration in one step. Idempotent: a retry with the same key and content
+    /// returns the original journal (Created is false); the same key with different content is refused.
     /// </summary>
     public async Task<(JournalEntry Journal, bool Created)> PostSystemAsync(Guid companyId, SystemPostingRequest request, CancellationToken ct)
     {
@@ -70,7 +84,7 @@ public sealed class PostingEngine(
         try
         {
             db.JournalEntries.Add(journal);
-            await InTransactionAsync(() => PostCoreAsync(journal, company, ct), ct);
+            await ExecuteInTransactionAsync(() => PostCoreAsync(journal, company, ct), ct);
             return (journal, true);
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex, IndexNames.JournalIdempotencyKey))
@@ -83,24 +97,74 @@ public sealed class PostingEngine(
         }
     }
 
+    /// <summary>
+    /// Posts the journal of a sub-ledger document. Call inside <see cref="ExecuteInTransactionAsync"/> together
+    /// with the document's own changes, so both commit or neither does. The idempotency key (for example
+    /// "ar:invoice:{id}") makes posting a document twice impossible.
+    /// </summary>
+    public async Task<JournalEntry> PostDocumentAsync(Company company, DocumentPosting posting, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Document postings must run inside ExecuteInTransactionAsync.");
+        if (await db.JournalEntries.AnyAsync(j => j.CompanyId == company.Id && j.IdempotencyKey == posting.IdempotencyKey, ct))
+            throw new ConflictException("already_posted", $"{posting.SourceReference} has already been posted.");
+
+        var journal = JournalEntry.CreateDraft(company.Id, posting.Type, posting.EntryDate, posting.Description,
+            posting.Reference, user.UserId, clock.GetUtcNow());
+        journal.SetSource(posting.SourceSystem, posting.SourceReference, posting.IdempotencyKey, Hash(posting.IdempotencyKey));
+        journal.ReplaceLines(posting.Lines, await companies.CurrenciesAsync(company, ct));
+        db.JournalEntries.Add(journal);
+        await PostCoreAsync(journal, company, ct);
+        return journal;
+    }
+
     /// <summary>Posts a mirror-image journal that cancels a posted journal. Each journal can be reversed once.</summary>
     public async Task<JournalEntry> ReverseAsync(Guid companyId, Guid journalId, ReverseJournalRequest request, CancellationToken ct)
     {
         var company = await companies.GetAsync(companyId, ct);
         var original = await journals.GetAsync(companyId, journalId, ct);
-        if (await db.JournalEntries.AnyAsync(j => j.ReversesJournalId == journalId, ct))
+        if (original.Type == JournalType.System && original.SourceSystem is "AR" or "AP" or "CASH")
+            throw new DomainException("subledger_journal", $"Journal {original.Number} belongs to a {original.SourceSystem} document. Reverse or void the document instead.");
+        return await ReverseCoreAsync(company, original, request, ct);
+    }
+
+    /// <summary>Reverses without the sub-ledger guard, for sub-ledger services voiding their own documents.</summary>
+    internal async Task<JournalEntry> ReverseCoreAsync(Company company, JournalEntry original, ReverseJournalRequest request, CancellationToken ct)
+    {
+        if (await db.JournalEntries.AnyAsync(j => j.ReversesJournalId == original.Id, ct))
             throw new ConflictException("already_reversed", $"Journal {original.Number} has already been reversed.");
 
         var reversal = JournalEntry.CreateReversal(original, request.ReversalDate, request.Reason, user.UserId, clock.GetUtcNow());
         try
         {
             db.JournalEntries.Add(reversal);
-            await InTransactionAsync(() => PostCoreAsync(reversal, company, ct), ct);
+            await ExecuteInTransactionAsync(() => PostCoreAsync(reversal, company, ct), ct);
             return reversal;
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex, IndexNames.JournalReversal))
         {
             throw new ConflictException("already_reversed", $"Journal {original.Number} has already been reversed.");
+        }
+    }
+
+    /// <summary>Runs work in one transaction, joining the current one if a caller already started it.</summary>
+    public async Task ExecuteInTransactionAsync(Func<Task> work, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is not null)
+        {
+            await work();
+            return;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        try
+        {
+            await work();
+            await transaction.CommitAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("concurrent_change", "The record was changed by someone else. Reload and try again.");
         }
     }
 
@@ -118,41 +182,13 @@ public sealed class PostingEngine(
             throw new DomainException("period_closed", $"Period {period.Name} is closed.");
 
         var currencies = await companies.CurrenciesAsync(company, ct);
-        var number = await NextNumberAsync(company, period.FiscalYearId, NumberSeries.Journal, ct);
+        var number = await numbering.NextAsync(company.TenantId, company.Id, journal.EntryDate, DocumentNumbering.Journal, ct);
         journal.Post(number, period.Id, user.UserId, clock.GetUtcNow(), company.RoundingAccountId, currencies);
 
         // Re-check accounts inside the transaction: one may have been deactivated since the draft was saved.
         await resolver.ValidateAsync(company.Id, journal.Lines.Select(l => (l.AccountId, l.CurrencyCode, l.BranchId)), journal.Type, ct);
 
         await db.SaveChangesAsync(ct);
-    }
-
-    /// <summary>Takes the next number under the series row lock. A rollback returns the number, so there are no gaps.</summary>
-    private async Task<string> NextNumberAsync(Company company, Guid fiscalYearId, string series, CancellationToken ct)
-    {
-        var next = await db.Database.QuerySingleOrDefaultAsync(
-            """
-            UPDATE number_series SET next_number = next_number + 1
-            WHERE tenant_id = @p0 AND company_id = @p1 AND fiscal_year_id = @p2 AND code = @p3
-            RETURNING prefix, next_number - 1, padding
-            """,
-            r => NumberSeries.Format(r.GetString(0), r.GetInt64(1), r.GetInt32(2)),
-            ct, company.TenantId, company.Id, fiscalYearId, series);
-        return next ?? throw new InvalidOperationException($"Number series {series} is missing for fiscal year {fiscalYearId}.");
-    }
-
-    private async Task InTransactionAsync(Func<Task> work, CancellationToken ct)
-    {
-        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        try
-        {
-            await work();
-            await transaction.CommitAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            throw new ConflictException("concurrent_change", "The journal was changed by someone else. Reload and try again.");
-        }
     }
 
     private Task<JournalEntry?> FindByKeyAsync(Guid companyId, string key, CancellationToken ct) =>
@@ -169,9 +205,9 @@ public sealed class PostingEngine(
     private static bool IsUniqueViolation(DbUpdateException ex, string indexName) =>
         ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg && pg.ConstraintName == indexName;
 
-    /// <summary>
-    /// SHA-256 of the request in canonical form. Amounts are normalised, so 10 and 10.00 hash the same.
-    /// </summary>
+    private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
+    /// <summary>SHA-256 of the request in canonical form. Amounts are normalised, so 10 and 10.00 hash the same.</summary>
     internal static string RequestHash(SystemPostingRequest request)
     {
         static string N(decimal? value) => value?.ToString("0.############################", CultureInfo.InvariantCulture) ?? "";
@@ -185,11 +221,11 @@ public sealed class PostingEngine(
             .Append(S(request.Reference));
         foreach (var line in request.Lines ?? [])
         {
-            text.Append("\n").Append(line.AccountId).Append('|').Append(N(line.Debit)).Append('|').Append(N(line.Credit)).Append('|')
+            text.Append('\n').Append(line.AccountId).Append('|').Append(N(line.Debit)).Append('|').Append(N(line.Credit)).Append('|')
                 .Append(S(line.CurrencyCode).ToUpperInvariant()).Append('|').Append(N(line.ExchangeRate)).Append('|')
                 .Append(line.BranchId).Append('|').Append(S(line.Description));
         }
 
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+        return Hash(text.ToString());
     }
 }

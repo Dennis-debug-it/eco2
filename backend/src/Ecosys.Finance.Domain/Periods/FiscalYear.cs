@@ -44,5 +44,26 @@ public sealed class FiscalYear : ITenantOwned
     public DateOnly EndDate { get; private set; }
     public IReadOnlyList<AccountingPeriod> Periods => _periods;
 
+    public bool IsClosed { get; private set; }
+
+    /// <summary>The journal that moved the year's profit or loss to retained earnings.</summary>
+    public Guid? ClosingJournalId { get; private set; }
+
+    public void MarkClosed(Guid? closingJournalId)
+    {
+        if (IsClosed)
+            throw new DomainException("year_closed", $"Fiscal year {Name} is already closed.");
+        IsClosed = true;
+        ClosingJournalId = closingJournalId;
+    }
+
+    public void MarkReopened()
+    {
+        if (!IsClosed)
+            throw new DomainException("year_open", $"Fiscal year {Name} is not closed.");
+        IsClosed = false;
+        ClosingJournalId = null;
+    }
+
     public bool Overlaps(DateOnly start, DateOnly end) => start <= EndDate && end >= StartDate;
 }

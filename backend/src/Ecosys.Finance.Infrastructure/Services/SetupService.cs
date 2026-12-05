@@ -24,7 +24,59 @@ public sealed class SetupService(FinanceDbContext db, CompanyContext companies, 
         if (await db.Companies.AnyAsync(c => c.Code == company.Code, ct))
             throw new ConflictException("duplicate_code", $"A company with code {company.Code} already exists.");
 
+        var template = string.IsNullOrWhiteSpace(request.Template) ? null : ChartTemplates.Build(request.Template, company);
+
+        // The company and its accounts reference each other, so save in two steps inside one transaction.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         db.Companies.Add(company);
+        if (template is not null)
+        {
+            db.Accounts.AddRange(template.Accounts);
+            db.TaxCodes.AddRange(template.TaxCodes);
+        }
+        await db.SaveChangesAsync(ct);
+
+        if (template is not null)
+        {
+            company.SetAccounts(template.Settings);
+            await db.SaveChangesAsync(ct);
+        }
+        await transaction.CommitAsync(ct);
+        return company;
+    }
+
+    /// <summary>Default accounts for sub-ledgers and closing, and withholding VAT agent status.</summary>
+    public async Task<Company> UpdateSettingsAsync(Guid companyId, CompanySettingsRequest request, CancellationToken ct)
+    {
+        var company = await companies.GetAsync(companyId, ct);
+        var accounts = new Dictionary<string, (Guid? Id, Func<Account, bool> Ok, string Rule)>
+        {
+            ["Receivables"] = (request.ReceivablesAccountId, a => a.IsControlAccount && a.Type == AccountType.Asset, "a receivables control account (asset)"),
+            ["Payables"] = (request.PayablesAccountId, a => a.IsControlAccount && a.Type == AccountType.Liability, "a payables control account (liability)"),
+            ["Retained earnings"] = (request.RetainedEarningsAccountId, a => a.Type == AccountType.Equity && !a.IsControlAccount, "an equity account"),
+            ["Exchange gain or loss"] = (request.ExchangeGainLossAccountId, a => a.Type is AccountType.Expense or AccountType.Revenue && !a.IsControlAccount, "a revenue or expense account"),
+            ["Suspense"] = (request.SuspenseAccountId, a => !a.IsControlAccount, "a non-control account"),
+            ["Rounding"] = (request.RoundingAccountId, a => !a.IsControlAccount, "a non-control account"),
+        };
+        foreach (var (label, (id, ok, rule)) in accounts)
+        {
+            if (id is null) continue;
+            var account = await db.Accounts.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id && a.CompanyId == companyId, ct)
+                ?? throw new NotFoundException("Account", id);
+            if (!account.IsPostable || !ok(account) || account.CurrencyCode is not null && account.CurrencyCode != company.BaseCurrency)
+                throw new DomainException("validation", $"{label} account {account.Code} must be {rule}, postable, in the base currency.");
+        }
+
+        if (request.WithholdingVatTaxCodeId is { } taxId)
+        {
+            var tax = await db.TaxCodes.AsNoTracking().SingleOrDefaultAsync(t => t.Id == taxId && t.CompanyId == companyId, ct)
+                ?? throw new NotFoundException("Tax code", taxId);
+            tax.EnsureUsable(Domain.Tax.TaxKind.WithholdingVat);
+        }
+
+        company.SetAccounts(new CompanyAccounts(request.ReceivablesAccountId, request.PayablesAccountId, request.RetainedEarningsAccountId,
+            request.ExchangeGainLossAccountId, request.SuspenseAccountId, request.RoundingAccountId));
+        company.SetWithholdingVatAgent(request.IsWithholdingVatAgent, request.WithholdingVatTaxCodeId);
         await db.SaveChangesAsync(ct);
         return company;
     }

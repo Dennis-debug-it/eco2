@@ -19,10 +19,12 @@ public static class Permissions
     public const string PostingsSystem = "finance.postings.system";
     public const string LedgerView = "finance.ledger.view";
     public const string AuditView = "finance.audit.view";
+    public const string TaxManage = "finance.tax.manage";
+    public const string YearEndClose = "finance.yearend.close";
 
     public static readonly IReadOnlyList<string> Every =
     [
         SetupManage, AccountsManage, PeriodsClose, PeriodsReopen, JournalsCreate,
-        JournalsApprove, JournalsReverse, PostingsSystem, LedgerView, AuditView,
+        JournalsApprove, JournalsReverse, PostingsSystem, LedgerView, AuditView, TaxManage, YearEndClose,
     ];
 }

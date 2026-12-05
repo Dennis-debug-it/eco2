@@ -30,6 +30,9 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<Domain.Tax.TaxCode> TaxCodes => Set<Domain.Tax.TaxCode>();
+    public DbSet<Domain.Tax.TaxRate> TaxRates => Set<Domain.Tax.TaxRate>();
+    public DbSet<Domain.Approvals.ApprovalLimit> ApprovalLimits => Set<Domain.Approvals.ApprovalLimit>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

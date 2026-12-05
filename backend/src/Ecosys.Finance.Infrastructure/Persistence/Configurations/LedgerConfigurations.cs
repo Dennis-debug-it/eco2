@@ -16,6 +16,7 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         b.Property(x => x.Code).HasMaxLength(30);
         b.Property(x => x.Name).HasMaxLength(200);
         b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Category).HasConversion<string>().HasMaxLength(40);
         b.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength();
         b.HasIndex(x => new { x.TenantId, x.CompanyId, x.Code }).IsUnique();
         b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
@@ -32,6 +33,7 @@ internal sealed class FiscalYearConfiguration : IEntityTypeConfiguration<FiscalY
         b.HasIndex(x => new { x.TenantId, x.CompanyId, x.Name }).IsUnique();
         b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Periods).WithOne().HasForeignKey(x => x.FiscalYearId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<JournalEntry>().WithMany().HasForeignKey(x => x.ClosingJournalId).OnDelete(DeleteBehavior.Restrict);
         b.Navigation(x => x.Periods).HasField("_periods").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
