@@ -8,6 +8,8 @@ namespace Ecosys.Finance.IntegrationTests;
 
 /// <summary>
 /// Runs the API in memory against a real PostgreSQL database, created for each test class and dropped afterwards.
+/// Migrations run as the server's admin user; the API connects as the restricted app role, so row-level
+/// security is exercised exactly as in production.
 /// Set ECOSYS_TEST_DB to point at another server (default: localhost, user postgres).
 /// </summary>
 public sealed class FinanceApiFactory : WebApplicationFactory<Program>
@@ -17,19 +19,48 @@ public sealed class FinanceApiFactory : WebApplicationFactory<Program>
     private static readonly string ServerConnection =
         Environment.GetEnvironmentVariable("ECOSYS_TEST_DB") ?? "Host=localhost;Port=5432;Username=postgres;Password=postgres";
 
+    public const string AppRolePassword = "ecosys-app-test-password";
+
     public FinanceApiFactory()
     {
         DatabaseName = $"ecosys_finance_test_{Guid.NewGuid():N}";
-        ConnectionString = new NpgsqlConnectionStringBuilder(ServerConnection) { Database = DatabaseName }.ConnectionString;
+        AdminConnectionString = new NpgsqlConnectionStringBuilder(ServerConnection) { Database = DatabaseName }.ConnectionString;
+        ConnectionString = new NpgsqlConnectionStringBuilder(ServerConnection)
+        {
+            Database = DatabaseName,
+            Username = Ecosys.Finance.Infrastructure.Persistence.TenantSecurity.AppRole,
+            Password = AppRolePassword,
+        }.ConnectionString;
+        EnsureAppRole();
     }
 
     public string DatabaseName { get; }
+
+    /// <summary>Connects as the table owner, bypassing row-level security. For setup and integrity tests only.</summary>
+    public string AdminConnectionString { get; }
+
+    /// <summary>Connects as the restricted app role, like the API.</summary>
     public string ConnectionString { get; }
+
+    private static void EnsureAppRole()
+    {
+        using var connection = new NpgsqlConnection(ServerConnection);
+        connection.Open();
+        using var command = new NpgsqlCommand($"""
+            DO $$
+            BEGIN
+                CREATE ROLE {Ecosys.Finance.Infrastructure.Persistence.TenantSecurity.AppRole} LOGIN PASSWORD '{AppRolePassword}';
+            EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+            END $$;
+            """, connection);
+        command.ExecuteNonQuery();
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Finance", ConnectionString);
+        builder.UseSetting("ConnectionStrings:FinanceMigrations", AdminConnectionString);
         builder.UseSetting("Auth:Issuer", "ecosys-test");
         builder.UseSetting("Auth:Audience", "ecosys-finance");
         builder.UseSetting("Auth:SigningKey", SigningKey);

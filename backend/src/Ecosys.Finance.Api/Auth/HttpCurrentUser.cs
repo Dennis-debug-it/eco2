@@ -9,9 +9,10 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
     public const string SubjectClaim = "sub";
 
     public Guid TenantId =>
-        Guid.TryParse(accessor.HttpContext?.User.FindFirst(TenantClaim)?.Value, out var id) && id != Guid.Empty
-            ? id
-            : throw new UnauthorizedAccessException("The access token carries no valid tenant.");
+        TenantIdOrNull ?? throw new UnauthorizedAccessException("The access token carries no valid tenant.");
+
+    public Guid? TenantIdOrNull =>
+        Guid.TryParse(accessor.HttpContext?.User.FindFirst(TenantClaim)?.Value, out var id) && id != Guid.Empty ? id : null;
 
     public string UserId =>
         accessor.HttpContext?.User.FindFirst(SubjectClaim)?.Value

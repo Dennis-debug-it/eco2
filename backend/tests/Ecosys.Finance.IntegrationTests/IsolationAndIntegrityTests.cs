@@ -45,12 +45,12 @@ public sealed class IsolationAndIntegrityTests(FinanceApiFactory factory) : ICla
     }
 
     [Fact]
-    public async Task Database_refuses_changes_to_posted_journals_even_outside_the_application()
+    public async Task Database_refuses_changes_to_posted_journals_even_for_the_table_owner()
     {
         var books = await Create(factory);
         var posted = await books.Maker.Post<JournalResponse>(books.Url("/postings"), books.SystemPosting("db-1", June30, 100m), HttpStatusCode.Created);
 
-        await using var connection = new NpgsqlConnection(factory.ConnectionString);
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
         await connection.OpenAsync();
 
         var update = await Assert.ThrowsAsync<PostgresException>(() =>
@@ -68,7 +68,7 @@ public sealed class IsolationAndIntegrityTests(FinanceApiFactory factory) : ICla
     public async Task Database_refuses_an_unbalanced_posted_journal_at_commit()
     {
         var books = await Create(factory);
-        await using var connection = new NpgsqlConnection(factory.ConnectionString);
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
         await connection.OpenAsync();
         await using var tx = await connection.BeginTransactionAsync();
 

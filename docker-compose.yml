@@ -11,6 +11,7 @@ services:
       POSTGRES_PASSWORD: ecosys-dev-password
     volumes:
       - db-data:/var/lib/postgresql/data
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
     ports:
       - "5433:5432"
     healthcheck:
@@ -23,7 +24,9 @@ services:
     build: ./backend
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Finance: Host=db;Port=5432;Database=ecosys_finance;Username=ecosys;Password=ecosys-dev-password
+      # The API runs as the restricted app role; migrations run as the database owner.
+      ConnectionStrings__Finance: Host=db;Port=5432;Database=ecosys_finance;Username=ecosys_finance_app;Password=ecosys-app-dev-password
+      ConnectionStrings__FinanceMigrations: Host=db;Port=5432;Database=ecosys_finance;Username=ecosys;Password=ecosys-dev-password
       Auth__Issuer: ecosys-dev
       Auth__SigningKey: development-only-signing-key-change-me-0123456789
       Database__MigrateOnStartup: "true"

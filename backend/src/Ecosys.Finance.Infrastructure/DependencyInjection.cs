@@ -1,6 +1,7 @@
 using Ecosys.Finance.Infrastructure.Persistence;
 using Ecosys.Finance.Infrastructure.Reporting;
 using Ecosys.Finance.Infrastructure.Services;
+using Ecosys.Finance.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +14,11 @@ public static class DependencyInjection
     public static IServiceCollection AddFinanceInfrastructure(this IServiceCollection services, string connectionString)
     {
         services.TryAddSingleton(TimeProvider.System);
-        services.AddDbContext<FinanceDbContext>(options => ConfigureDbContext(options, connectionString));
+        services.AddDbContext<FinanceDbContext>((provider, options) =>
+        {
+            ConfigureDbContext(options, connectionString);
+            options.AddInterceptors(new TenantConnectionInterceptor(provider.GetRequiredService<ICurrentUser>()));
+        });
 
         services.AddScoped<CompanyContext>();
         services.AddScoped<SetupService>();

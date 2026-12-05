@@ -44,9 +44,12 @@ var app = builder.Build();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
-    await using var scope = app.Services.CreateAsyncScope();
-    var options = scope.ServiceProvider.GetRequiredService<DbContextOptions<FinanceDbContext>>();
-    await using var db = new FinanceDbContext(options, new SystemUser(Guid.Empty, "migrator"), TimeProvider.System);
+    // Migrations run as the table owner; the API itself connects as the restricted app role.
+    var migrationConnection = app.Configuration.GetConnectionString("FinanceMigrations");
+    if (string.IsNullOrWhiteSpace(migrationConnection)) migrationConnection = connectionString;
+    var options = new DbContextOptionsBuilder<FinanceDbContext>();
+    DependencyInjection.ConfigureDbContext(options, migrationConnection);
+    await using var db = new FinanceDbContext(options.Options, new SystemUser(Guid.Empty, "migrator"), TimeProvider.System);
     await db.Database.MigrateAsync();
 }
 
