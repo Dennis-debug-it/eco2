@@ -23,6 +23,7 @@ internal sealed class IntegrationEventConfiguration : IEntityTypeConfiguration<I
         b.Property(x => x.ErrorCode).HasMaxLength(50);
         b.Property(x => x.IgnoredBy).HasMaxLength(100);
         b.Property(x => x.IgnoreReason).HasMaxLength(500);
+        b.Property(x => x.TargetType).HasMaxLength(50);
         b.Property(x => x.Version).IsRowVersion();
         b.HasIndex(x => new { x.CompanyId, x.Source, x.EventId }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.Status, x.NextAttemptAt });

@@ -253,6 +253,22 @@ History must be imported before the opening balances. The opening balance import
 - **Failures** (an unmapped key, an unbalanced event, a closed period) leave the event `Failed` with the error code and message. The scheduler retries after 5, 10, 20, 40 and 80 minutes; after six attempts it waits for a person. People with `finance.integration.manage` are notified at the first failure. They can fix the cause and retry, or ignore the event with a reason; an ignored event can still be retried later.
 - **Events with no lines** (informational events) are recorded as ignored with nothing to post, so the source can send everything without filtering.
 - **Payloads** are kept as received (up to 256 KB) for audit and support.
+- **Typed adapters for the Ecosys suite** (`GET integration/event-types` lists them). Master data is upserted by the sender's id, and an existing record with the same code is linked rather than duplicated. Fields the sender leaves out keep their values. Control accounts, withholding and currency stay under finance's control. Events that create a record are marked `Applied`, with the record's type and id.
+
+  | Source | Event | Effect |
+  | --- | --- | --- |
+  | crm | `customer.upserted` | Creates or updates the customer (external id = CRM id) |
+  | crm | `invoice.created` | Creates a **draft** sales invoice; posting, numbering and eTIMS signing follow the normal approval |
+  | procurement | `supplier.upserted` | Creates or updates the supplier |
+  | procurement | `grn.received` | Posts at once: debit the lines (inventory or expense), credit 2110 Goods received not invoiced. A GRN number posts once. |
+  | procurement | `bill.received` | Creates a **draft** supplier bill. A line naming a GRN clears 2110, up to the amount received; a price difference goes on its own line. |
+  | projects | `project.upserted` | Creates or updates the project or contract (kind, customer, contract value, estimated total cost) |
+  | serviceops, cmms | `workorder.upserted` | Creates or updates a project of kind work order, so job costs can be tagged to it |
+  | hrmis | `payroll.posted` | Posts payroll at once: gross and employer contributions by cost centre, department or project; PAYE (2230); NSSF, SHIF, housing levy and NITA (2250); other deductions (2300); net pay (2260). It is refused unless costs equal deductions plus net pay. |
+
+  Default accounts come from the Kenya chart. Each can be remapped per source under account maps: `grni`, and `payroll.salaries`, `payroll.employer_contributions`, `payroll.paye`, `payroll.nssf`, `payroll.shif`, `payroll.housing_levy`, `payroll.nita`, `payroll.other_deductions` and `payroll.net_pay`.
+
+  Invoices and bills arrive as drafts because a document's numbering, credit limit, approval within limits and eTIMS signing belong to finance. Goods received and payroll post at once because they are accruals already approved in their own systems. Any other event type still uses the generic `lines` payload, which covers ServiceOps job costs and POS takings.
 
 ## 25. Intercompany
 

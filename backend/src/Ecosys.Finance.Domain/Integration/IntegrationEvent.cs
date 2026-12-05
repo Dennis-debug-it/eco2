@@ -13,6 +13,12 @@ public enum IntegrationEventStatus
 
     /// <summary>Nothing to post, or set aside by a person with a reason.</summary>
     Ignored,
+
+    /// <summary>
+    /// Handled by a typed adapter that created or updated a record instead of posting a journal: a customer, a supplier,
+    /// a project or work order, or a draft invoice or bill that then follows the normal approval.
+    /// </summary>
+    Applied,
 }
 
 /// <summary>
@@ -59,6 +65,11 @@ public sealed class IntegrationEvent : ITenantOwned
     public DateTimeOffset? NextAttemptAt { get; private set; }
     public DateTimeOffset? ProcessedAt { get; private set; }
     public Guid? JournalEntryId { get; private set; }
+
+    /// <summary>What an adapter created or updated: Customer, Supplier, Project, SalesInvoice, PurchaseBill.</summary>
+    public string? TargetType { get; private set; }
+
+    public Guid? TargetId { get; private set; }
     public string? IgnoredBy { get; private set; }
     public string? IgnoreReason { get; private set; }
     public uint Version { get; private set; }
@@ -67,6 +78,20 @@ public sealed class IntegrationEvent : ITenantOwned
     {
         Attempts++;
         Status = IntegrationEventStatus.Posted;
+        JournalEntryId = journalId;
+        ProcessedAt = now;
+        NextAttemptAt = null;
+        LastError = null;
+        ErrorCode = null;
+    }
+
+    /// <summary>A typed adapter created or updated a record. A journal is set when the adapter also posted.</summary>
+    public void MarkApplied(string targetType, Guid targetId, Guid? journalId, DateTimeOffset now)
+    {
+        Attempts++;
+        Status = journalId is null ? IntegrationEventStatus.Applied : IntegrationEventStatus.Posted;
+        TargetType = Guard.Required(targetType, "Target type", 50);
+        TargetId = targetId;
         JournalEntryId = journalId;
         ProcessedAt = now;
         NextAttemptAt = null;
@@ -87,6 +112,7 @@ public sealed class IntegrationEvent : ITenantOwned
     public void Ignore(string userId, string reason, DateTimeOffset now)
     {
         if (Status == IntegrationEventStatus.Posted) throw new DomainException("event_posted", "The event is already posted; reverse its journal instead.");
+        if (Status == IntegrationEventStatus.Applied) throw new DomainException("event_applied", "The event has already been applied; change the record it created instead.");
         Status = IntegrationEventStatus.Ignored;
         IgnoredBy = userId;
         IgnoreReason = Guard.Required(reason, "Reason", 500);

@@ -27,7 +27,7 @@ public sealed record InboxLine(string? AccountCode, string? Account, decimal Deb
 
 public sealed record AccountMapRequest(string Source, string Key, Guid AccountId);
 
-public sealed record InboxSummary(int Pending, int Failed, int Posted, int Ignored, DateTimeOffset? OldestFailedAt);
+public sealed record InboxSummary(int Pending, int Failed, int Posted, int Ignored, DateTimeOffset? OldestFailedAt, int Applied = 0);
 
 public sealed record ReceiveResult(IntegrationEvent Event, bool Duplicate);
 
@@ -40,6 +40,7 @@ public sealed class IntegrationInboxService(
     CompanyContext companies,
     PostingEngine posting,
     JournalLineResolver resolver,
+    IntegrationAdapters adapters,
     ICurrentUser user,
     TimeProvider clock,
     Messaging.Notifier notifier,
@@ -107,7 +108,8 @@ public sealed class IntegrationInboxService(
         var oldest = await db.IntegrationEvents.AsNoTracking().Where(e => e.CompanyId == companyId && e.Status == IntegrationEventStatus.Failed)
             .MinAsync(e => (DateTimeOffset?)e.ReceivedAt, ct);
         return new InboxSummary(counts.GetValueOrDefault(IntegrationEventStatus.Pending), counts.GetValueOrDefault(IntegrationEventStatus.Failed),
-            counts.GetValueOrDefault(IntegrationEventStatus.Posted), counts.GetValueOrDefault(IntegrationEventStatus.Ignored), oldest);
+            counts.GetValueOrDefault(IntegrationEventStatus.Posted), counts.GetValueOrDefault(IntegrationEventStatus.Ignored), oldest,
+            counts.GetValueOrDefault(IntegrationEventStatus.Applied));
     }
 
     public async Task<IntegrationEvent> RetryAsync(Guid companyId, Guid id, CancellationToken ct)
@@ -174,6 +176,17 @@ public sealed class IntegrationInboxService(
         var key = $"inbox:{e.Source}:{e.EventId}";
         try
         {
+            if (IntegrationAdapters.Handles(e.Source, e.EventType))
+            {
+                await posting.ExecuteInTransactionAsync(async () =>
+                {
+                    var outcome = await adapters.ApplyAsync(company, e, ct);
+                    e.MarkApplied(outcome.TargetType, outcome.TargetId, outcome.JournalId, clock.GetUtcNow());
+                    await db.SaveChangesAsync(ct);
+                }, ct);
+                return e;
+            }
+
             InboxPayload payload;
             try
             {

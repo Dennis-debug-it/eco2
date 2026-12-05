@@ -12,11 +12,13 @@ namespace Ecosys.Finance.Api.Controllers;
 
 public sealed record IntegrationEventResponse(Guid Id, string Source, string EventId, string EventType, DateTimeOffset? OccurredAt,
     IntegrationEventStatus Status, int Attempts, string? LastError, string? ErrorCode, DateTimeOffset ReceivedAt, DateTimeOffset? NextAttemptAt,
-    DateTimeOffset? ProcessedAt, Guid? JournalEntryId, string? IgnoredBy, string? IgnoreReason, System.Text.Json.JsonElement? Payload, bool Duplicate = false)
+    DateTimeOffset? ProcessedAt, Guid? JournalEntryId, string? IgnoredBy, string? IgnoreReason, System.Text.Json.JsonElement? Payload, bool Duplicate = false,
+    string? TargetType = null, Guid? TargetId = null)
 {
     public static IntegrationEventResponse From(IntegrationEvent e, bool withPayload = false, bool duplicate = false) => new(e.Id, e.Source, e.EventId,
         e.EventType, e.OccurredAt, e.Status, e.Attempts, e.LastError, e.ErrorCode, e.ReceivedAt, e.NextAttemptAt, e.ProcessedAt, e.JournalEntryId,
-        e.IgnoredBy, e.IgnoreReason, withPayload ? System.Text.Json.JsonDocument.Parse(e.Payload).RootElement.Clone() : null, duplicate);
+        e.IgnoredBy, e.IgnoreReason, withPayload ? System.Text.Json.JsonDocument.Parse(e.Payload).RootElement.Clone() : null, duplicate,
+        e.TargetType, e.TargetId);
 }
 
 public sealed record AccountMapResponse(Guid Id, string Source, string Key, Guid AccountId)
@@ -25,6 +27,8 @@ public sealed record AccountMapResponse(Guid Id, string Source, string Key, Guid
 }
 
 public sealed record IgnoreEventRequest(string Reason);
+
+public sealed record EventTypeResponse(string Source, string EventType, string Effect);
 
 /// <summary>
 /// Events from other Ecosys products and outside systems. Each event is posted as one balanced journal; an event that
@@ -54,6 +58,11 @@ public sealed class IntegrationInboxController(IntegrationInboxService service) 
     [Authorize(Permissions.IntegrationManage)]
     public async Task<IntegrationEventResponse> Get(Guid companyId, Guid id, CancellationToken ct) =>
         IntegrationEventResponse.From(await service.GetAsync(companyId, id, ct), withPayload: true);
+
+    /// <summary>The typed events from other Ecosys products. Any other event uses the generic posting payload.</summary>
+    [HttpGet("event-types")]
+    [Authorize(Permissions.IntegrationManage)]
+    public IEnumerable<EventTypeResponse> EventTypes() => IntegrationAdapters.Catalogue.Select(c => new EventTypeResponse(c.Source, c.EventType, c.Effect));
 
     [HttpGet("summary")]
     [Authorize(Permissions.IntegrationManage)]

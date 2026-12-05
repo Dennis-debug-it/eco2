@@ -43,6 +43,8 @@ public static class ChartTemplates
         new("2220", "Withholding income tax payable", AccountCategory.TaxLiability, "2000"),
         new("2230", "PAYE payable", AccountCategory.TaxLiability, "2000"),
         new("2240", "Corporation tax payable", AccountCategory.TaxLiability, "2000"),
+        new("2250", "Payroll statutory deductions payable (NSSF, SHIF, housing levy)", AccountCategory.OtherCurrentLiability, "2000"),
+        new("2260", "Net salaries payable", AccountCategory.OtherCurrentLiability, "2000"),
         new("2300", "Accrued expenses", AccountCategory.OtherCurrentLiability, "2000"),
         new("2310", "Staff expense claims payable", AccountCategory.OtherCurrentLiability, "2000"),
         new("2400", "Customer deposits", AccountCategory.OtherCurrentLiability, "2000"),

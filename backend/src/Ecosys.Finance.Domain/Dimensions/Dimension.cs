@@ -98,14 +98,14 @@ public sealed class Dimension : ITenantOwned
     public void SetProject(Guid? customerId, DateOnly? startDate, DateOnly? endDate, decimal? contractValue, ProjectStatus status,
         ProjectKind kind = Dimensions.ProjectKind.Project, decimal? estimatedTotalCost = null)
     {
+        if (Type != DimensionType.Project) throw new DomainException("validation", "Only a project has project details.");
         if (estimatedTotalCost < 0) throw new DomainException("validation", "The estimated total cost cannot be negative.");
         if (kind == Dimensions.ProjectKind.Contract && customerId is null)
             throw new DomainException("validation", "A contract needs a customer.");
-        ProjectKind = kind;
-        EstimatedTotalCost = estimatedTotalCost;
-        if (Type != DimensionType.Project) throw new DomainException("validation", "Only a project has project details.");
         if (startDate is { } s && endDate is { } e && e < s) throw new DomainException("validation", "The project must end on or after its start.");
         if (contractValue < 0) throw new DomainException("validation", "The contract value cannot be negative.");
+        ProjectKind = kind;
+        EstimatedTotalCost = estimatedTotalCost;
         CustomerId = customerId;
         StartDate = startDate;
         EndDate = endDate;

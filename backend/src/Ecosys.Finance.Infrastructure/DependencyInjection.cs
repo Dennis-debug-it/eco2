@@ -69,6 +69,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Assets.FixedAssetService>();
         services.AddScoped<FixedAssetReports>();
         services.AddScoped<Services.Claims.ExpenseClaimService>();
+        services.AddScoped<Services.Integration.IntegrationAdapters>();
         services.AddScoped<Services.Integration.IntegrationInboxService>();
         services.AddScoped<Services.Scheduling.IScheduledJob>(sp => sp.GetRequiredService<Services.Integration.IntegrationInboxService>());
         services.AddScoped<Services.Group.IntercompanyService>();
