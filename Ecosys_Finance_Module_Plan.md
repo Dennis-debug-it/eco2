@@ -8,6 +8,9 @@ Ecosys Finance is a full financial management module. It runs standalone or as t
 
 - Multiple companies, branches and tenants, with data isolation between them
 - Fiscal years and accounting periods, with period close and controlled reopening
+  - Close order: sub-ledgers (AP, AR, cash and banking, fixed assets) close before the general ledger
+  - At close, each sub-ledger total is reconciled to its general ledger control account
+  - Only named roles can reopen a period. Each reopening records who, when and why.
 - Users, roles and permissions, with maker-checker approvals and segregation of duties
 - Approval limits by transaction type and value, and delegated approvals with an audit record
 - Full audit trail, and attachments on any transaction
@@ -17,10 +20,18 @@ Ecosys Finance is a full financial management module. It runs standalone or as t
 
 ## Core modules
 
+### Posting engine
+- One service through which every module posts to the general ledger: AP, AR, cash and banking, fixed assets, tax and integrations
+- Validates that every journal balances and writes it in a single database transaction
+- Posts sub-ledger transactions to their control accounts. Control accounts accept no manual journals.
+- Idempotent: each posting carries a unique source key, so a repeated request never creates a second journal
+- Assigns the document number at posting, not at drafting
+
 ### General Ledger
 - Chart of accounts with configurable hierarchy and account types
 - Manual and system-generated journals, with double-entry validation
 - Recurring and reversing journals, opening balances, year-end closing
+- Accruals and prepayments, with automatic reversal or release in later periods
 - Trial balance, and drill-down from the general ledger to source documents
 
 ### Accounts Payable
@@ -38,13 +49,22 @@ Ecosys Finance is a full financial management module. It runs standalone or as t
 - Bank statement import and matching, reconciliation
 - Bank charges and transfers, cash position report
 - Mobile money reconciliation (M-Pesa Paybill and Till)
+  - Receipts arrive through Daraja C2B confirmation callbacks, processed idempotently by M-Pesa transaction ID
+  - Receipts are matched to customers and invoices by account reference
+  - Unmatched receipts go to a suspense account and a review queue for manual allocation
+  - Daily reconciliation of received callbacks against the M-Pesa statement, so missed callbacks are found
 
 ### Tax
 - Configurable tax codes and rates
 - VAT input and output, exempt and zero-rated treatment
-- Withholding tax on payables and receivables, with certificates
+- Withholding VAT and withholding income tax, handled as separate regimes with separate rates, accounts and certificates
+  - On payables: deduct at payment and track certificates issued
+  - On receivables: record amounts withheld by customers and track certificates received, so the credit can be claimed
 - Tax periods, tax reconciliation, return preparation and export
 - KRA eTIMS integration as its own validated feature set
+  - Invoices are signed by eTIMS when issued. An invoice is final only once eTIMS returns its signature.
+  - A defined path for when eTIMS is unavailable: queue, retry and alert, with no duplicate submission
+  - Credit notes reference the original signed invoice
 
 ### Budgeting and Planning
 - Annual and periodic budgets by department, branch, project and contract
@@ -104,6 +124,36 @@ All editions share one codebase. Features are switched on by subscription or lic
 - Controlled period close and reopening
 - Backups, restore testing and disaster recovery procedures
 
+## Testing accounting correctness
+
+Automated tests run on every change and prove that:
+
+- The trial balance balances after any sequence of postings
+- A reversal nets the original journal to zero
+- Replaying an integration event or posting request changes nothing
+- Each sub-ledger total equals its control account balance
+- Posted transactions cannot be updated or deleted
+
+## Non-functional requirements
+
+Each item needs a stated target before build starts.
+
+- Performance: response times for posting, the trial balance and the main reports
+- Data volumes: transactions per month, companies per tenant and users per tenant, both expected and peak
+- Availability: uptime target, maintenance windows, recovery point objective and recovery time objective
+- API: a documented, versioned API for integrations and third parties, with authentication and rate limits
+
+## First release
+
+Editions define what is sold. This defines what is built first: the Essentials edition, in this order.
+
+1. Platform foundations: tenants, companies, users, roles, permissions and audit trail
+2. Posting engine and General Ledger, with the multi-currency data model in place
+3. Accounts Receivable, Accounts Payable, VAT and withholding tax
+4. Cash and Banking, including M-Pesa reconciliation
+5. Migration of master data, opening balances and open items (subject to the data migration decision below)
+6. KRA eTIMS integration, validated separately
+
 ## Open decisions
 
 These features are not yet placed in an edition or release. Each needs a decision.
@@ -124,4 +174,5 @@ These features are not yet placed in an edition or release. Each needs a decisio
 - Kenyan tax compliance, including VAT, withholding tax and eTIMS. Tax rules are configurable and maintained against current legislation.
 - Review by qualified accounting and tax professionals before production use. Name the reviewer and the milestone.
 - Data Protection Act 2019 for personal and payroll data
-- Record-retention periods under Kenyan tax law. Confirm with a tax adviser.
+  - Registration with the Office of the Data Protection Commissioner (ODPC), likely as both data controller and data processor. Confirm which registrations apply.
+- Record-retention periods under Kenyan tax law: commonly five years under the Tax Procedures Act. Confirm with a tax adviser.
