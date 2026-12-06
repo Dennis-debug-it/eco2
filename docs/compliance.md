@@ -241,7 +241,7 @@ The reviewer is a qualified Kenyan tax adviser, named in the sign-off table. For
 | G1 | Records are kept, in English, in Kenya or accessible from Kenya on KRA's request. *Confirm KRA's position on cloud hosting outside Kenya.* | Hosting choice |
 | G2 | The retention period of 7 years: confirm, or set 5. | `Privacy:RetentionYears` |
 | G3 | Year-end close carries income and expense to retained earnings, and the closed year can only be reopened with permission and an audit entry. | Year-end close |
-| G4 | Fixed asset depreciation is for accounts. Tax wear-and-tear (capital allowances) is not calculated. *Confirm that customers compute it outside, or that this is a later feature.* | Fixed assets |
+| G4 | Capital allowances (wear and tear, Second Schedule to the Income Tax Act): a full year's allowance in the year of first use, straight line or reducing balance per asset category, and a balancing charge or deduction on disposal. *Confirm each category's rate and method, and the investment deduction cases, which are not modelled.* | `CapitalAllowances.cs`; `/reports/fixed-assets/capital-allowances` |
 
 ## Open items before production
 
