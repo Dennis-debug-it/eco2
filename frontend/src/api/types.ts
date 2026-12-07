@@ -424,6 +424,10 @@ export interface AccountLedger {
     runningBalance: number;
   }[];
   closingBalance: number;
+  /** Balance before this page's first line. */
+  pageOpeningBalance: number;
+  /** Pass as `after` for the next page; null on the last page. */
+  nextCursor: string | null;
 }
 
 export type BankAccountKind = "Bank" | "Cash" | "PettyCash" | "MobileMoney";

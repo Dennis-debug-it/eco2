@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../api/client";
@@ -206,10 +206,18 @@ export function AccountLedgerPage() {
   const companyId = useCompanyId();
   const accounts = useAccounts();
   const [range, setRange] = useState({ from: startOfYear(today()), to: today() });
-  const ledger = useQuery({
+  // A busy account can have tens of thousands of lines in a period, so the ledger loads a page at a time.
+  const pages = useInfiniteQuery({
     queryKey: ["ledger", companyId, accountId, range],
-    queryFn: () => api.get<AccountLedger>(path(`/accounts/${accountId}/ledger`), range),
+    queryFn: ({ pageParam }) =>
+      api.get<AccountLedger>(path(`/accounts/${accountId}/ledger`), pageParam ? { ...range, after: pageParam } : range),
+    initialPageParam: "",
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+  const ledger = {
+    ...pages,
+    data: pages.data && { ...pages.data.pages[0], lines: pages.data.pages.flatMap((p) => p.lines) },
+  };
   const account = byId(accounts.data).get(accountId ?? "");
 
   return (
@@ -256,6 +264,15 @@ export function AccountLedgerPage() {
           />
         )}
       </QueryState>
+      {pages.hasNextPage && (
+        <div className="mt-3 flex items-center gap-3 text-sm text-slate-600">
+          <Button variant="secondary" disabled={pages.isFetchingNextPage} onClick={() => pages.fetchNextPage()}>
+            {pages.isFetchingNextPage ? "Loading…" : "Load more"}
+          </Button>
+          Showing {ledger.data?.lines.length.toLocaleString()} lines. The closing balance is for the whole period.
+        </div>
+      )}
+      {pages.isFetchNextPageError && <ErrorMessage error={pages.error} />}
     </>
   );
 }

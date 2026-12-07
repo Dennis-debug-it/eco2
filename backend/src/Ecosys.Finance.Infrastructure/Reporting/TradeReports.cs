@@ -155,7 +155,7 @@ public sealed class TradeReports(FinanceDbContext db, CompanyContext companies, 
         return await (
                 from line in db.JournalLines
                 join journal in db.JournalEntries on line.JournalEntryId equals journal.Id
-                where journal.CompanyId == companyId && journal.Status == Domain.Journals.JournalStatus.Posted && journal.EntryDate <= asOf
+                where line.CompanyId == companyId && journal.CompanyId == companyId && journal.Status == Domain.Journals.JournalStatus.Posted && journal.EntryDate <= asOf && line.EntryDate <= asOf
                     && accountIds.Contains(line.AccountId)
                     && ((journal.IdempotencyKey != null && journal.IdempotencyKey.StartsWith(prefix))
                         || revaluations.Any(r => r.Id == journal.ReversesJournalId))

@@ -227,7 +227,7 @@ public sealed class AssistantService(
             "profit_and_loss" => await statements.ProfitAndLossAsync(companyId, D("from"), D("to"), ct),
             "balance_sheet" => await statements.BalanceSheetAsync(companyId, D("as_of"), ct),
             "ageing" => await trade.AgeingAsync(companyId, input["ledger"].GetString() == "payables" ? TradeLedger.Payables : TradeLedger.Receivables, D("as_of"), null, ct),
-            "account_ledger" => Trim(await ledger.AccountLedgerAsync(companyId, await AccountAsync(), D("from"), D("to"), ct)),
+            "account_ledger" => Trim(await ledger.AccountLedgerAsync(companyId, await AccountAsync(), D("from"), D("to"), ct, null, 200)),
             "explain_variance" => await variances.ExplainAsync(companyId, await AccountAsync(), D("from"), D("to"), null, null, ct),
             "cash_forecast" => await intelligence.CashForecastAsync(companyId, D("as_of"), input["weeks"].GetInt32(), ct),
             "key_indicators" => await intelligence.KeyIndicatorsAsync(companyId, D("as_of"), ct),
@@ -238,6 +238,10 @@ public sealed class AssistantService(
             : throw new DomainException("too_large", "The result is too large to read at once. Ask for a shorter period or one account.");
     }
 
-    private static object Trim(AccountLedger report) => report.Lines.Count <= 200 ? report
-        : new { Note = $"Showing the last 200 of {report.Lines.Count} lines.", Report = report with { Lines = report.Lines.TakeLast(200).ToList() } };
+    private static object Trim(AccountLedger report) => report.NextCursor is null ? report
+        : new
+        {
+            Note = "Showing the first 200 lines of the period; the opening and closing balances cover all of it. Ask for a shorter period for the rest.",
+            Report = report with { NextCursor = null },
+        };
 }

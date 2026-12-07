@@ -169,8 +169,8 @@ public sealed class FinancialStatements(FinanceDbContext db, CompanyContext comp
         var exchangeOnCash = await (
                 from line in db.JournalLines
                 join journal in db.JournalEntries on line.JournalEntryId equals journal.Id
-                where journal.CompanyId == companyId && journal.Status == JournalStatus.Posted
-                    && journal.EntryDate >= @from && journal.EntryDate <= to && line.IsBaseOnly && cashIds.Contains(line.AccountId)
+                where line.CompanyId == companyId && journal.CompanyId == companyId && journal.Status == JournalStatus.Posted
+                    && journal.EntryDate >= @from && journal.EntryDate <= to && line.EntryDate >= @from && line.EntryDate <= to && line.IsBaseOnly && cashIds.Contains(line.AccountId)
                 select line.BaseDebit - line.BaseCredit)
             .SumAsync(ct);
 
@@ -225,7 +225,9 @@ public sealed class FinancialStatements(FinanceDbContext db, CompanyContext comp
     internal async Task<Dictionary<Guid, decimal>> BalancesAsync(Guid companyId, DateOnly? from, DateOnly to, bool excludeClosing, CancellationToken ct,
         LineFilter? filter = null)
     {
-        var lines = (await (filter ?? LineFilter.None).ResolveAsync(db, companyId, ct)).Apply(db.JournalLines);
+        var lines = (await (filter ?? LineFilter.None).ResolveAsync(db, companyId, ct)).Apply(db.JournalLines)
+            .Where(l => l.CompanyId == companyId && l.EntryDate <= to);
+        if (from is { } start) lines = lines.Where(l => l.EntryDate >= start);
         var journals = db.JournalEntries.Where(j => j.CompanyId == companyId && j.Status == JournalStatus.Posted && j.EntryDate <= to);
         if (from is { } f) journals = journals.Where(j => j.EntryDate >= f);
         if (excludeClosing)

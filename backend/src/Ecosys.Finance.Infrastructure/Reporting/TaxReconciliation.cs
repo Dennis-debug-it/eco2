@@ -70,7 +70,7 @@ public sealed class TaxFiling(FinanceDbContext db, CompanyContext companies, Tax
         var lines = await (
                 from line in db.JournalLines.AsNoTracking()
                 join journal in db.JournalEntries on line.JournalEntryId equals journal.Id
-                where journal.CompanyId == companyId && journal.Status == JournalStatus.Posted && journal.EntryDate <= to
+                where line.CompanyId == companyId && journal.CompanyId == companyId && journal.Status == JournalStatus.Posted && journal.EntryDate <= to && line.EntryDate <= to
                       && journal.Type != JournalType.Closing && accountIds.Contains(line.AccountId)
                 select new { line.AccountId, JournalId = journal.Id, journal.Number, journal.EntryDate, journal.Description, Credit = line.BaseCredit - line.BaseDebit })
             .ToListAsync(ct);

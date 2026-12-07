@@ -178,6 +178,44 @@ public sealed class JournalWorkflowTests(FinanceApiFactory factory) : IClassFixt
     }
 
     [Fact]
+    public async Task Account_ledger_pages_in_order_with_running_balances_across_pages()
+    {
+        var books = await Create(factory);
+        await books.PostManual(Journal(new DateOnly(2026, 6, 30), "Before the range", Dr(books.Cash, 1_000m), Cr(books.Sales, 1_000m)));
+        for (var day = 1; day <= 4; day++)
+            await books.PostManual(Journal(new DateOnly(2026, 7, day), $"Sale {day}", Dr(books.Cash, day * 100m), Cr(books.Sales, day * 100m)));
+        // Two lines on the account in one journal: paging must not split or repeat them.
+        await books.PostManual(Journal(new DateOnly(2026, 7, 2), "Split", Dr(books.Cash, 10m), Dr(books.Cash, 20m), Cr(books.Sales, 30m)));
+        await books.PostManual(Journal(new DateOnly(2026, 8, 1), "After the range", Dr(books.Cash, 5m), Cr(books.Sales, 5m)));
+
+        var range = books.Url($"/accounts/{books.Cash}/ledger?from=2026-07-01&to=2026-07-31");
+        var whole = await books.Maker.Get<AccountLedger>(range);
+        Assert.Null(whole.NextCursor);
+        Assert.Equal(6, whole.Lines.Count);
+        Assert.Equal((1_000m, 2_030m), (whole.OpeningBalance, whole.ClosingBalance));
+
+        var paged = new List<LedgerLine>();
+        string? cursor = null;
+        var pages = 0;
+        do
+        {
+            var page = await books.Maker.Get<AccountLedger>(range + "&limit=2" + (cursor is null ? "" : $"&after={cursor}"));
+            Assert.Equal((1_000m, 2_030m), (page.OpeningBalance, page.ClosingBalance));
+            Assert.Equal(paged.Count == 0 ? 1_000m : paged[^1].RunningBalance, page.PageOpeningBalance);
+            paged.AddRange(page.Lines);
+            cursor = page.NextCursor;
+            pages++;
+        } while (cursor is not null);
+
+        Assert.Equal(3, pages);
+        Assert.Equal(whole.Lines.Select(l => (l.JournalNumber, l.BaseDebit, l.RunningBalance)), paged.Select(l => (l.JournalNumber, l.BaseDebit, l.RunningBalance)));
+        Assert.Equal(2_030m, paged[^1].RunningBalance);
+
+        Assert.Equal("validation", await books.Maker.Fails(HttpMethod.Get, range + "&after=not-a-cursor", null, HttpStatusCode.BadRequest));
+        Assert.Equal("validation", await books.Maker.Fails(HttpMethod.Get, range + "&limit=0", null, HttpStatusCode.BadRequest));
+    }
+
+    [Fact]
     public async Task Conversion_rounding_posts_to_the_rounding_account()
     {
         var books = await Create(factory);

@@ -44,8 +44,9 @@ public sealed class ReportExporter(
             "ageing" => Ageing(name, await trade.AgeingAsync(companyId, r.Ledger ?? TradeLedger.Receivables, Required(r.AsOf, "asOf"), null, ct)),
             "vat-return" => VatReturn(name, await tax.VatReturnAsync(companyId, Required(r.From, "from"), Required(r.To, "to"), ct)),
             "withholdings" => Withholdings(name, company.BaseCurrency, await tax.WithholdingRegisterAsync(companyId, Required(r.From, "from"), Required(r.To, "to"), ct)),
-            "account-ledger" => AccountLedger(name, await ledger.AccountLedgerAsync(companyId,
-                r.AccountId ?? throw new DomainException("validation", "accountId is required."), Required(r.From, "from"), Required(r.To, "to"), ct)),
+            "account-ledger" => AccountLedger(name, await ledger.FullAccountLedgerAsync(companyId,
+                r.AccountId ?? throw new DomainException("validation", "accountId is required."), Required(r.From, "from"), Required(r.To, "to"),
+                LedgerReports.MaxExportLines, ct)),
             _ => throw new NotFoundException("Report", report),
         };
     }

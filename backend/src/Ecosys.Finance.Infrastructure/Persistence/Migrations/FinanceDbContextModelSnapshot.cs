@@ -3133,6 +3133,10 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("branch_id");
 
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
                     b.Property<Guid?>("CostCentreId")
                         .HasColumnType("uuid")
                         .HasColumnName("cost_centre_id");
@@ -3162,6 +3166,10 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
+
+                    b.Property<DateOnly>("EntryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("entry_date");
 
                     b.Property<decimal>("ExchangeRate")
                         .HasPrecision(18, 8)
@@ -3213,9 +3221,6 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_journal_lines_journal_entry_id_line_number");
 
-                    b.HasIndex("TenantId", "AccountId")
-                        .HasDatabaseName("ix_journal_lines_tenant_id_account_id");
-
                     b.HasIndex("TenantId", "CostCentreId")
                         .HasDatabaseName("ix_journal_lines_tenant_id_cost_centre_id")
                         .HasFilter("cost_centre_id IS NOT NULL");
@@ -3223,6 +3228,14 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "ProjectId")
                         .HasDatabaseName("ix_journal_lines_tenant_id_project_id")
                         .HasFilter("project_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "AccountId", "EntryDate")
+                        .HasDatabaseName("ix_journal_lines_tenant_id_account_id_entry_date");
+
+                    b.HasIndex("TenantId", "CompanyId", "EntryDate")
+                        .HasDatabaseName("ix_journal_lines_tenant_id_company_id_entry_date");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "CompanyId", "EntryDate"), new[] { "AccountId", "JournalEntryId", "BaseDebit", "BaseCredit" });
 
                     b.ToTable("journal_lines", null, t =>
                         {

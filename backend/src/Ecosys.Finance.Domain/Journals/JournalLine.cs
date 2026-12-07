@@ -10,6 +10,21 @@ public sealed class JournalLine : ITenantOwned
 {
     private JournalLine() { }
 
+    /// <summary>
+    /// The journal's company and date, copied onto each line so reports read one company's lines for a date range from an
+    /// index, without scanning every tenant's lines. Set by the journal and kept in step with it while it is a draft;
+    /// once posted, neither can change.
+    /// </summary>
+    public Guid CompanyId { get; private set; }
+
+    public DateOnly EntryDate { get; private set; }
+
+    internal void Stamp(Guid companyId, DateOnly entryDate)
+    {
+        CompanyId = companyId;
+        EntryDate = entryDate;
+    }
+
     internal static JournalLine From(JournalLineSpec spec, int lineNumber, CurrencyContext currencies)
     {
         if (spec.AccountId == Guid.Empty)

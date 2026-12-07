@@ -337,7 +337,7 @@ public sealed class CostingReports(FinanceDbContext db, CompanyContext companies
                 from line in db.JournalLines.AsNoTracking()
                 join journal in db.JournalEntries on line.JournalEntryId equals journal.Id
                 join account in db.Accounts on line.AccountId equals account.Id
-                where journal.CompanyId == companyId && journal.Status == JournalStatus.Posted && journal.EntryDate >= start && journal.EntryDate <= end
+                where line.CompanyId == companyId && journal.CompanyId == companyId && journal.Status == JournalStatus.Posted && journal.EntryDate >= start && line.EntryDate >= start && journal.EntryDate <= end && line.EntryDate <= end
                       && journal.Type != JournalType.Closing
                       && !(journal.Type == JournalType.Reversal && db.JournalEntries.Any(c => c.Id == journal.ReversesJournalId && c.Type == JournalType.Closing))
                       && (account.Type == AccountType.Revenue || account.Type == AccountType.Expense)

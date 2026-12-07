@@ -127,7 +127,11 @@ internal sealed class JournalLineConfiguration : IEntityTypeConfiguration<Journa
         b.Property(x => x.BaseDebit).HasPrecision(Money.StoragePrecision, Money.StorageScale);
         b.Property(x => x.BaseCredit).HasPrecision(Money.StoragePrecision, Money.StorageScale);
         b.HasIndex(x => new { x.JournalEntryId, x.LineNumber }).IsUnique();
-        b.HasIndex(x => new { x.TenantId, x.AccountId });
+        // Reports read one company's lines for a date range; the included columns let totals come from the index alone.
+        b.HasIndex(x => new { x.TenantId, x.CompanyId, x.EntryDate })
+            .IncludeProperties(x => new { x.AccountId, x.JournalEntryId, x.BaseDebit, x.BaseCredit });
+        // An account's ledger and opening balance, by date.
+        b.HasIndex(x => new { x.TenantId, x.AccountId, x.EntryDate });
         b.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Currency>().WithMany().HasForeignKey(x => x.CurrencyCode).OnDelete(DeleteBehavior.Restrict);

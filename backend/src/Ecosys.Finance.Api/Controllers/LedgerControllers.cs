@@ -35,11 +35,15 @@ public sealed class AccountsController(AccountService accounts, LedgerReports re
     public async Task<AccountResponse> Update(Guid companyId, Guid accountId, UpdateAccountRequest request, CancellationToken ct) =>
         AccountResponse.From(await accounts.UpdateAsync(companyId, accountId, request, ct));
 
-    /// <summary>Postings on one account with running balance, linked to their journals.</summary>
+    /// <summary>
+    /// Postings on one account with running balance, linked to their journals, a page at a time. Pass the previous page's
+    /// nextCursor as <c>after</c> for the next page; limit is 1 to 5,000 lines (default 1,000).
+    /// </summary>
     [HttpGet("{accountId:guid}/ledger")]
     [Authorize(Permissions.LedgerView)]
-    public Task<AccountLedger> Ledger(Guid companyId, Guid accountId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
-        reports.AccountLedgerAsync(companyId, accountId, from, to, ct);
+    public Task<AccountLedger> Ledger(Guid companyId, Guid accountId, [FromQuery] DateOnly from, [FromQuery] DateOnly to,
+        [FromQuery] string? after, [FromQuery] int? limit, CancellationToken ct) =>
+        reports.AccountLedgerAsync(companyId, accountId, from, to, ct, after, limit ?? LedgerReports.DefaultLedgerPage);
 }
 
 [ApiController]

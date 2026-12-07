@@ -57,6 +57,7 @@ public sealed class JournalEntry : ITenantOwned
         var lineNumber = 1;
         foreach (var line in original._lines.OrderBy(l => l.LineNumber))
             reversal._lines.Add(line.Reversed(lineNumber++));
+        reversal.StampLines();
 
         return reversal;
     }
@@ -130,6 +131,12 @@ public sealed class JournalEntry : ITenantOwned
         Description = Guard.Required(description, "Description", 500);
         Reference = Guard.Optional(reference, "Reference", 100);
         SetAutoReverse(autoReverseOn);
+        StampLines();
+    }
+
+    private void StampLines()
+    {
+        foreach (var line in _lines) line.Stamp(CompanyId, EntryDate);
     }
 
     public void SetAutoReverse(DateOnly? reverseOn)
@@ -151,6 +158,7 @@ public sealed class JournalEntry : ITenantOwned
             throw new DomainException("validation", "A journal needs at least two lines.");
         _lines.Clear();
         _lines.AddRange(lines);
+        StampLines();
     }
 
     public void Submit(string userId, DateTimeOffset now, CurrencyContext currencies)
@@ -211,6 +219,7 @@ public sealed class JournalEntry : ITenantOwned
         PostedBy = Guard.Required(postedBy, "User", 100);
         PostedAt = now;
         Status = JournalStatus.Posted;
+        StampLines();
     }
 
     private void EnsureDraft()
