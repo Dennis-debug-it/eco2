@@ -126,7 +126,7 @@ People can exercise their rights under section 26: to be informed, of access, to
 **Erasure is not covered in these places:**
 
 - Free text typed into descriptions and references of posted documents and journals. These are part of the tax record. If a description names a person, the name stays until the record's retention ends.
-- Attachments, such as receipts and supplier invoices. These are financial records kept for the retention period. A removed attachment is hidden from users but kept until then. Purging removed attachments after the retention period is a manual step for now (see open items).
+- Attachments, such as receipts and supplier invoices. These are financial records kept for the retention period. A removed attachment is hidden from users but kept until then. A daily scheduled job then deletes its file: once the retention period has passed (the end of the calendar year of upload plus `Privacy:RetentionYears`, 7 by default) and at least `Privacy:AttachmentPurgeGraceDays` (90) after removal. The attachment record stays, with the file's name, size and SHA-256 and who removed it and why. Attachments that were never removed are source documents and are not purged.
 - Backups. Erased data remains in backups until they expire (35 days nightly, longer for month-end and year-end copies). If a backup is ever restored, re-apply erasures from the register. The register records what was erased and when.
 
 ### Security measures (section 41)
@@ -178,7 +178,7 @@ As a processor, Ecosys tells the affected customer businesses without delay, wit
 | Invoices, credit and debit notes, bills, receipts, payments, eTIMS submissions | 7 years after the year of the transaction | VAT Act 2013 and Tax Procedures Act. KRA can assess back five years, or longer for fraud. | Posted documents can only be voided by reversal, never deleted. |
 | Party master data | 7 years after the year of the party's last transaction | Needed to read the records above | `Privacy:RetentionYears` (default 7) decides when anonymisation is allowed. |
 | Audit trail | As long as the records it describes | Evidence for the records | Append-only. Only erasure redaction is allowed. |
-| Attachments | As the record they are attached to | | Removal hides them and keeps the file. |
+| Attachments | As the record they are attached to | | Removal hides them and keeps the file; after retention and a 90-day grace period, the file of a removed attachment is deleted and its record kept. |
 | Email outbox | As the related document | | Contact erasure redacts it. |
 | Privacy register | 7 years after the last entry | Accountability (section 25) | Append-only. |
 | Nightly backups | 35 days; month-end copies 12 months; year-end copies 7 years | Recovery; record keeping | Storage lifecycle rules (operations.md) |
@@ -251,7 +251,7 @@ The reviewer is a qualified Kenyan tax adviser, named in the sign-off table. For
    - Name the DPO.
    - Sign data processing agreements with sub-processors and name them in the table above.
 3. **Tax review:** the tax adviser completes the checklist above, and the sign-off table is filled in.
-4. **Attachment purge:** add a scheduled job to purge removed attachments and anonymise eligible parties after the retention period. Until then, run it as a quarterly manual review from the "Ready to anonymise" list.
+4. **Party anonymisation review:** removed attachments are now purged automatically. Anonymising parties past retention stays a decision for a person, because it needs a reason in the register: review the "Ready to anonymise" list each quarter.
 5. **Privacy notice:** publish the notice for customer businesses, covering the sub-processors and the optional assistant.
 6. **Volume test and production recovery:** run the volume test and the production PITR drill ([nfr.md](nfr.md#before-go-live)).
 

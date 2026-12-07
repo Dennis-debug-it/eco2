@@ -5,7 +5,8 @@ namespace Ecosys.Finance.Domain.Documents;
 /// <summary>
 /// A supporting document (a supplier's invoice scan, a receipt photo, a contract) attached to a record. Removing one hides
 /// it but keeps the file: Kenyan tax law requires books and their source documents to be kept for five years, and the audit
-/// trail must still show what the record was approved on.
+/// trail must still show what the record was approved on. Once the retention period has passed, the file of a removed
+/// attachment is deleted; the record (name, size, SHA-256, who removed it and why) stays.
 /// </summary>
 public sealed class Attachment : ITenantOwned
 {
@@ -52,8 +53,8 @@ public sealed class Attachment : ITenantOwned
     /// <summary>Hex SHA-256 of the content, for integrity checks and to spot the same file attached twice.</summary>
     public string Sha256 { get; private set; } = null!;
 
-    /// <summary>Where the content lives in the file store.</summary>
-    public Guid StorageId { get; private set; }
+    /// <summary>Where the content lives in the file store; null once the file is purged.</summary>
+    public Guid? StorageId { get; private set; }
 
     public string UploadedBy { get; private set; } = null!;
     public DateTimeOffset UploadedAt { get; private set; }
@@ -61,6 +62,31 @@ public sealed class Attachment : ITenantOwned
     public DateTimeOffset? RemovedAt { get; private set; }
     public string? RemovalReason { get; private set; }
     public bool IsRemoved => RemovedAt is not null;
+
+    /// <summary>When the file was deleted after the retention period. The record stays as evidence it existed.</summary>
+    public DateTimeOffset? PurgedAt { get; private set; }
+
+    public bool IsPurged => PurgedAt is not null;
+
+    /// <summary>The earliest time the file may be deleted: the end of the calendar year of upload plus the retention period.</summary>
+    public static DateTimeOffset RetainUntil(DateTimeOffset uploadedAt, int retentionYears) =>
+        new(uploadedAt.UtcDateTime.Year + retentionYears, 12, 31, 23, 59, 59, TimeSpan.Zero);
+
+    /// <summary>
+    /// Marks the file deleted and returns where its bytes are, for the caller to delete in the same unit of work.
+    /// Only a removed attachment past retention, and past the grace period after removal, is purged.
+    /// </summary>
+    public Guid Purge(int retentionYears, TimeSpan grace, DateTimeOffset now)
+    {
+        if (!IsRemoved) throw new DomainException("attachment_live", "Only a removed attachment can be purged.");
+        if (IsPurged) throw new ConflictException("already_purged", "This attachment's file was already deleted.");
+        if (now < RetainUntil(UploadedAt, retentionYears) || now < RemovedAt!.Value + grace)
+            throw new DomainException("retention", $"This file must be kept until {RetainUntil(UploadedAt, retentionYears):d MMM yyyy}.");
+        var storage = StorageId!.Value;
+        StorageId = null;
+        PurgedAt = now;
+        return storage;
+    }
 
     public void Remove(string userId, string reason, DateTimeOffset now)
     {

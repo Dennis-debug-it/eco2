@@ -31,10 +31,10 @@ public sealed class ExportsController(ReportExporter exporter) : ControllerBase
 
 public sealed record AttachmentResponse(
     Guid Id, string EntityType, Guid EntityId, string FileName, string ContentType, long Size, string Sha256,
-    string UploadedBy, DateTimeOffset UploadedAt, string? RemovedBy, DateTimeOffset? RemovedAt, string? RemovalReason)
+    string UploadedBy, DateTimeOffset UploadedAt, string? RemovedBy, DateTimeOffset? RemovedAt, string? RemovalReason, DateTimeOffset? PurgedAt)
 {
     public static AttachmentResponse From(Attachment a) => new(a.Id, a.EntityType, a.EntityId, a.FileName, a.ContentType, a.Size, a.Sha256,
-        a.UploadedBy, a.UploadedAt, a.RemovedBy, a.RemovedAt, a.RemovalReason);
+        a.UploadedBy, a.UploadedAt, a.RemovedBy, a.RemovedAt, a.RemovalReason, a.PurgedAt);
 }
 
 public sealed record RemoveAttachmentRequest(string Reason);

@@ -14,6 +14,9 @@ public interface IFileStore
     Task<Guid> SaveAsync(byte[] content, CancellationToken ct);
 
     Task<byte[]> ReadAsync(Guid storageId, CancellationToken ct);
+
+    /// <summary>Stages the deletion as part of the caller's unit of work. Deleting content that is already gone is not an error.</summary>
+    Task DeleteAsync(Guid storageId, CancellationToken ct);
 }
 
 public sealed class DatabaseFileStore(FinanceDbContext db) : IFileStore
@@ -28,6 +31,12 @@ public sealed class DatabaseFileStore(FinanceDbContext db) : IFileStore
     public async Task<byte[]> ReadAsync(Guid storageId, CancellationToken ct) =>
         await db.StoredFiles.AsNoTracking().Where(f => f.Id == storageId).Select(f => f.Content).SingleOrDefaultAsync(ct)
         ?? throw new Domain.Common.NotFoundException("File", storageId);
+
+    public async Task DeleteAsync(Guid storageId, CancellationToken ct)
+    {
+        var file = await db.StoredFiles.FindAsync([storageId], ct);
+        if (file is not null) db.StoredFiles.Remove(file);
+    }
 }
 
 /// <summary>

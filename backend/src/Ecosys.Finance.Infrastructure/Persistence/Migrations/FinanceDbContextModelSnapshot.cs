@@ -2219,6 +2219,10 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("file_name");
 
+                    b.Property<DateTimeOffset?>("PurgedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("purged_at");
+
                     b.Property<string>("RemovalReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -2244,7 +2248,7 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("size");
 
-                    b.Property<Guid>("StorageId")
+                    b.Property<Guid?>("StorageId")
                         .HasColumnType("uuid")
                         .HasColumnName("storage_id");
 
@@ -2277,6 +2281,8 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
 
                     b.ToTable("attachments", null, t =>
                         {
+                            t.HasCheckConstraint("ck_attachments_purged", "(storage_id IS NULL) = (purged_at IS NOT NULL) AND (purged_at IS NULL OR removed_at IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_attachments_size", "size > 0 AND size <= 10485760");
                         });
                 });
@@ -6076,7 +6082,6 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("StorageId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_attachments_stored_files_storage_id");
                 });
 

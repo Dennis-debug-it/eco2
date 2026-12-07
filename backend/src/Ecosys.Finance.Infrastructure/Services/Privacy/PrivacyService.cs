@@ -19,6 +19,12 @@ public sealed class PrivacyOptions
     /// asks for five years after the reporting period; seven gives room for late assessments and audits. Confirm with a tax adviser.
     /// </summary>
     public int RetentionYears { get; set; } = 7;
+
+    /// <summary>
+    /// Days a removed attachment's file is kept after removal even when past retention, so a mistaken removal can be noticed
+    /// in the audit trail and the file recovered from a backup.
+    /// </summary>
+    public int AttachmentPurgeGraceDays { get; set; } = 90;
 }
 
 public enum ErasureMode

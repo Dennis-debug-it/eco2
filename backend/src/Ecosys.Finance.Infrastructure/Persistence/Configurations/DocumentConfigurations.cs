@@ -20,7 +20,12 @@ internal sealed class AttachmentConfiguration : IEntityTypeConfiguration<Attachm
         b.HasIndex(x => x.StorageId).IsUnique();
         b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<StoredFile>().WithMany().HasForeignKey(x => x.StorageId).OnDelete(DeleteBehavior.Restrict);
-        b.ToTable(t => t.HasCheckConstraint("ck_attachments_size", "size > 0 AND size <= 10485760"));
+        b.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_attachments_size", "size > 0 AND size <= 10485760");
+            // The file is gone only when purged, and only a removed attachment is purged.
+            t.HasCheckConstraint("ck_attachments_purged", "(storage_id IS NULL) = (purged_at IS NOT NULL) AND (purged_at IS NULL OR removed_at IS NOT NULL)");
+        });
     }
 }
 

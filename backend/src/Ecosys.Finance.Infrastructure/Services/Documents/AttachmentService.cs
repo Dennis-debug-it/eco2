@@ -46,7 +46,9 @@ public sealed class AttachmentService(
     {
         var attachment = await db.Attachments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == attachmentId && a.CompanyId == companyId, ct)
             ?? throw new NotFoundException("Attachment", attachmentId);
-        var content = await store.ReadAsync(attachment.StorageId, ct);
+        if (attachment.PurgedAt is { } purged)
+            throw new DomainException("attachment_purged", $"This file was deleted on {purged:d MMM yyyy}, after the retention period. Its record is kept.");
+        var content = await store.ReadAsync(attachment.StorageId!.Value, ct);
         if (!Convert.ToHexStringLower(SHA256.HashData(content)).Equals(attachment.Sha256, StringComparison.Ordinal))
             throw new InvalidOperationException($"Attachment {attachmentId} failed its integrity check.");
         return new AttachmentContent(attachment, content);

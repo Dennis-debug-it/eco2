@@ -29,6 +29,8 @@ export interface Attachment {
   removedBy: string | null;
   removedAt: string | null;
   removalReason: string | null;
+  /** When the file was deleted after the retention period; the record stays. */
+  purgedAt: string | null;
 }
 
 function size(bytes: number): string {

@@ -88,6 +88,8 @@ public static class DependencyInjection
         services.AddScoped<Services.Documents.AttachmentService>();
         services.AddScoped<Services.Trade.ReminderService>();
         services.AddScoped<Services.Scheduling.IScheduledJob>(sp => sp.GetRequiredService<Services.Trade.ReminderService>());
+        services.AddScoped<Services.Documents.AttachmentRetentionJob>();
+        services.AddScoped<Services.Scheduling.IScheduledJob>(sp => sp.GetRequiredService<Services.Documents.AttachmentRetentionJob>());
         return services;
     }
 

@@ -46,10 +46,11 @@ The web app is in [`frontend/`](../frontend/README.md). With the API running on 
 
 ### Background jobs
 
-Two hosted services run in the API process unless `BackgroundJobs:Enabled` is `false`:
+Three hosted services run in the API process unless `BackgroundJobs:Enabled` is `false`:
 
 - **eTIMS outbox**: sends queued invoices and credit notes to KRA, retrying with backoff. Until KRA sandbox credentials are available, `StubEtimsClient` signs locally; replace the `IEtimsClient` registration to go live.
 - **M-Pesa retry**: posts C2B payments that were stored but could not be posted when they arrived (a closed period, a missing setting, a database error).
+- **Scheduler**: every minute, for each tenant, runs recurring journals and invoices, payment reminders, the email outbox, the integration inbox, and attachment retention (deletes the files of removed attachments past the retention period and a 90-day grace period, keeping their records).
 
 Run several API instances with the jobs enabled on one of them, or on all: each job locks an item's row before working on it, so nothing is processed twice.
 
