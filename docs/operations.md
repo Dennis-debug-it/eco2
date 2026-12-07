@@ -173,6 +173,7 @@ Compare the result with the backup's manifest. Then confirm:
 | 2026-12-05 | Logical restore and API start (development) | Smoke-test database, 352 kB | 1 s, checks 2 s | PASS. Restored to a new database and the API started against it. The trial balance matched the source, and another tenant's token saw nothing (404). The restore test also caught a deliberately wrong manifest count and refused a tampered dump. |
 
 | 2026-12-07 | Point-in-time recovery (development, pgBackRest 2.50) | Full physical backup of a copy of the smoke-test books, 13 MB, 4 s | Recovery to a chosen second, 3 s including WAL replay | PASS. A row written after the backup but before the chosen time was kept, and one written after it was gone. A `TRUNCATE` of the journals after the chosen time was undone. The ledger matched its state before the mistake and balanced, and row-level security was still forced. `deploy/postgres/pitr/pitr-drill.sh`. |
+| 2026-12-07 | Point-in-time recovery at production volume (development, pgBackRest 2.50) | Copy of the volume-test database: 4.8 GB, 6.7 million journal lines across 15 tenants. Full backup 46 s | Recovery to a chosen second, 26 s including WAL replay | PASS. Same checks as the row above. All 6,723,544 lines came back after the journals were truncated, and debits equalled credits. Development hardware with a local repository; production adds the transfer from object storage. |
 
 Add a row for every quarterly drill, with production-sized timings.
 

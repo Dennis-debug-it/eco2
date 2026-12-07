@@ -111,7 +111,8 @@ python3 deploy/perf/baseline.py --url http://localhost:5090 --tenant <peak tenan
 
 - The restore test of the smoke-test database took 2 s to restore and check.
 - The quarterly drill on 5 December 2026 restored a backup to a new database and started the API against it. Reports balanced, and tenant isolation held. See [operations.md](operations.md#drill-log).
-- Production-sized restore times are recorded by the weekly restore test. Size the RTO against those, not against this.
+- Point-in-time recovery at production volume on 7 December 2026: 4.8 GB (6.7 million journal lines) took 46 s for a full backup and 26 s to recover to a chosen second, on development hardware with a local repository. See [operations.md](operations.md#drill-log).
+- Production restore times are recorded by the weekly restore test and include the download from object storage. Size the RTO against those, not against this.
 
 ## API
 
