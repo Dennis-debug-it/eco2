@@ -130,7 +130,25 @@ Delegated approvals are Decided: a time-boxed delegation record, with the delega
 
 ## 13. Control accounts and period close
 
-**Implemented.** Control accounts (receivables, payables) refuse manual journals. Closing a period is refused while journals in it await approval. Reopening needs a reason and its own permission, and every close and reopen is recorded. Year-end close moves profit and loss balances to retained earnings with a system journal.
+**Implemented.** Control accounts (receivables, payables) refuse manual journals. Reopening needs a reason and its own permission, and every close and reopen is recorded. Year-end close moves profit and loss balances to retained earnings with a system journal.
+
+**Close order.** A period closes in two steps, as in most mid-market ERPs:
+
+1. **Sub-ledgers close first**, one at a time: receivables, payables (including expense claims), cash and banking (cashbook, transfers, M-Pesa), and fixed assets. A closed sub-ledger refuses its own postings in the period (`subledger_closed`), while general ledger adjustments, such as accruals, still post.
+2. **Then the general ledger.** Closing the period closes any sub-ledger still open, so a small company can close in one step.
+
+A sub-ledger closes only when its checks pass. The month-end checklist (`GET periods/{id}/close-checks`, and the Checklist on the Periods screen) shows what stops each one:
+
+| Sub-ledger | Checks |
+|---|---|
+| Receivables and payables | No documents or payments dated in the period await approval. The open items agree with each control account at the period end (the control account reconciliation, allowing for revaluation). |
+| Cash and banking | No M-Pesa payment received in the period is still unposted. |
+| Fixed assets | Depreciation has been run for every month end in the period. The register agrees with the cost and accumulated depreciation accounts. |
+| General ledger | No journals dated in the period await approval. |
+
+A failed check refuses the close (`close_blocked`) with every reason listed. There is no override: a difference is cleared by correcting its cause, for example by reversing a journal posted to a control account outside the sub-ledger. Year-end close runs the same checks for the last period.
+
+Reopening the period, for example for an audit adjustment, leaves the sub-ledgers closed, so invoicing and payments in that month stay shut. A sub-ledger reopens on its own, with a reason and the reopen permission, and only while its period is open. History lists each sub-ledger change separately.
 
 ## 14. Tax
 

@@ -26,7 +26,10 @@ public sealed class PeriodTests(FinanceApiFactory factory) : IClassFixture<Finan
         await books.Checker.Post<PeriodResponse>(books.Url($"/periods/{march.Id}/reopen"), new PeriodStatusRequest("Late supplier invoice"));
         await books.Maker.Post<JournalResponse>(books.Url("/postings"), books.SystemPosting("m-1", new DateOnly(2026, 3, 31), 10m), HttpStatusCode.Created);
 
-        var history = await books.Maker.Get<List<PeriodStatusChangeResponse>>(books.Url($"/periods/{march.Id}/history"));
+        // The sub-ledgers closed with the period, each with its own entry, and stay closed for the adjustment.
+        var all = await books.Maker.Get<List<PeriodStatusChangeResponse>>(books.Url($"/periods/{march.Id}/history"));
+        Assert.Equal(4, all.Count(c => c.Subledger is not null && c.ToStatus == PeriodStatus.Closed));
+        var history = all.Where(c => c.Subledger is null).ToList();
         Assert.Collection(history,
             c => Assert.Equal((PeriodStatus.Closed, "Month end", "checker@example.test"), (c.ToStatus, c.Reason, c.ChangedBy)),
             c => Assert.Equal((PeriodStatus.Open, "Late supplier invoice"), (c.ToStatus, c.Reason)));

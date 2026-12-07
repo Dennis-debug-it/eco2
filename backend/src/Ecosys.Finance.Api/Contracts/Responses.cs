@@ -57,9 +57,11 @@ public sealed record AccountResponse(
         new(a.Id, a.Code, a.Name, a.Type, a.Category, a.ParentId, a.IsPostable, a.IsControlAccount, a.CurrencyCode, a.IsActive, a.CostType);
 }
 
-public sealed record PeriodResponse(Guid Id, int Number, string Name, DateOnly StartDate, DateOnly EndDate, PeriodStatus Status)
+public sealed record PeriodResponse(Guid Id, int Number, string Name, DateOnly StartDate, DateOnly EndDate, PeriodStatus Status,
+    IReadOnlyList<Subledger> ClosedSubledgers)
 {
-    public static PeriodResponse From(AccountingPeriod p) => new(p.Id, p.Number, p.Name, p.StartDate, p.EndDate, p.Status);
+    public static PeriodResponse From(AccountingPeriod p) => new(p.Id, p.Number, p.Name, p.StartDate, p.EndDate, p.Status,
+        Subledgers.Each.Where(p.IsClosedFor).ToList());
 }
 
 public sealed record FiscalYearResponse(Guid Id, string Name, DateOnly StartDate, DateOnly EndDate, bool IsClosed, Guid? ClosingJournalId, IReadOnlyList<PeriodResponse> Periods)
@@ -68,9 +70,10 @@ public sealed record FiscalYearResponse(Guid Id, string Name, DateOnly StartDate
         new(y.Id, y.Name, y.StartDate, y.EndDate, y.IsClosed, y.ClosingJournalId, y.Periods.OrderBy(p => p.Number).Select(PeriodResponse.From).ToList());
 }
 
-public sealed record PeriodStatusChangeResponse(Guid Id, PeriodStatus FromStatus, PeriodStatus ToStatus, string? Reason, string ChangedBy, DateTimeOffset ChangedAt)
+public sealed record PeriodStatusChangeResponse(Guid Id, PeriodStatus FromStatus, PeriodStatus ToStatus, string? Reason, string ChangedBy, DateTimeOffset ChangedAt,
+    Subledger? Subledger)
 {
-    public static PeriodStatusChangeResponse From(PeriodStatusChange c) => new(c.Id, c.FromStatus, c.ToStatus, c.Reason, c.ChangedBy, c.ChangedAt);
+    public static PeriodStatusChangeResponse From(PeriodStatusChange c) => new(c.Id, c.FromStatus, c.ToStatus, c.Reason, c.ChangedBy, c.ChangedAt, c.Subledger);
 }
 
 public sealed record JournalLineResponse(

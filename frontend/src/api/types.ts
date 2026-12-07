@@ -31,6 +31,9 @@ export interface Currency {
 
 export type PeriodStatus = "Open" | "Closed";
 
+/** Sub-ledgers close for a period before the general ledger. */
+export type Subledger = "Receivables" | "Payables" | "Cash" | "FixedAssets";
+
 export interface Period {
   id: Guid;
   number: number;
@@ -38,6 +41,24 @@ export interface Period {
   startDate: IsoDate;
   endDate: IsoDate;
   status: PeriodStatus;
+  closedSubledgers: Subledger[];
+}
+
+export interface SubledgerCloseStatus {
+  ledger: Subledger;
+  label: string;
+  closed: boolean;
+  problems: string[];
+  ready: boolean;
+}
+
+export interface PeriodCloseChecklist {
+  periodId: Guid;
+  period: string;
+  status: PeriodStatus;
+  pendingJournals: number;
+  subledgers: SubledgerCloseStatus[];
+  readyToClose: boolean;
 }
 
 export interface FiscalYear {

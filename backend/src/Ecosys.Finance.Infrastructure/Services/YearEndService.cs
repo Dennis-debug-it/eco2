@@ -19,6 +19,7 @@ public sealed class YearEndService(
     CompanyContext companies,
     PostingEngine posting,
     FinancialStatements statements,
+    PeriodService periods,
     ICurrentUser user,
     TimeProvider clock)
 {
@@ -37,6 +38,8 @@ public sealed class YearEndService(
             && j.EntryDate >= year.StartDate && j.EntryDate <= year.EndDate, ct);
         if (pending > 0)
             throw new DomainException("pending_journals", $"{pending} journal(s) in {year.Name} await approval.");
+        // The last period closes with the year, so its sub-ledgers must be ready, as for any period close.
+        PeriodService.Blocked(last, (await periods.ChecklistAsync(companyId, last, ct)).Subledgers);
 
         var balances = await statements.BalancesAsync(companyId, year.StartDate, year.EndDate, excludeClosing: true, ct);
         var profitAndLossAccounts = await db.Accounts.AsNoTracking()
@@ -68,7 +71,10 @@ public sealed class YearEndService(
                 journalId = journal.Id;
             }
 
-            db.PeriodStatusChanges.Add(last.Close(user.UserId, $"Year-end close {year.Name}", clock.GetUtcNow()));
+            var now = clock.GetUtcNow();
+            foreach (var ledger in Subledgers.Each.Where(l => !last.IsClosedFor(l)))
+                db.PeriodStatusChanges.Add(last.CloseSubledger(ledger, user.UserId, $"Year-end close {year.Name}", now));
+            db.PeriodStatusChanges.Add(last.Close(user.UserId, $"Year-end close {year.Name}", now));
             year.MarkClosed(journalId);
             await db.SaveChangesAsync(ct);
         }, ct);

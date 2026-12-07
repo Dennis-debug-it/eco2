@@ -3,7 +3,7 @@
 ASP.NET Core 10 REST API with EF Core 10 and PostgreSQL 16. It covers all three editions. Essentials:
 
 - Platform core: tenants (isolated by PostgreSQL row-level security), companies, branches, currencies and rates, approval limits and the audit trail
-- General ledger: chart of accounts from a Kenyan template, fiscal years and periods with close, reopen and year-end close, journals with maker-checker approval, the posting engine, reversals, the trial balance, profit and loss, balance sheet and account ledgers
+- General ledger: chart of accounts from a Kenyan template, fiscal years and periods with close in order (sub-ledgers first, after their reconciliation checks), reopen and year-end close, journals with maker-checker approval, the posting engine, reversals, the trial balance, profit and loss, balance sheet and account ledgers
 - Accounts receivable and payable: customers and suppliers, invoices, bills, credit notes, receipts, payments and payment runs, allocations with realised exchange differences, statements, ageing and control-account reconciliation, credit limits, supplier bank detail changes under maker-checker
 - Tax: effective-dated tax codes, VAT, withholding VAT and withholding income tax
 - Cash and banking: bank and cash accounts, transfers, cashbook entries, statement import, matching and reconciliation, the cash position, and M-Pesa C2B receipts
@@ -139,7 +139,7 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `GET, POST …/tax-codes`; `PUT …/tax-codes/{id}`; `POST …/rates` | Tax codes with effective-dated rates |
 | `GET, POST …/accounts`; `GET, PUT …/accounts/{id}`; `GET …/ledger?from=&to=` | Chart of accounts and account postings |
 | `GET, POST …/fiscal-years`; `POST …/fiscal-years/{id}/close`, `/reopen` | Fiscal years with monthly periods; year-end close |
-| `POST …/periods/{id}/close`, `/reopen`; `GET …/history` | Period control |
+| `POST …/periods/{id}/close`, `/reopen`; `GET …/history`, `…/close-checks`; `POST …/periods/{id}/subledgers/{Receivables\|Payables\|Cash\|FixedAssets}/close`, `/reopen` | Period control. Sub-ledgers close first, each after its checks; closing the period closes the rest. See decision 13. |
 | `GET, POST …/journals`; `GET, PUT, DELETE …/journals/{id}`; `POST …/submit`, `/return`, `/post`, `/reverse` | Manual journals, approval and reversal |
 | `POST …/postings` | Posting API for sub-ledgers and Ecosys products. Idempotent by `idempotencyKey`. |
 | `…/customers`, `…/suppliers`: `GET, POST`; `GET, PUT /{id}`; `GET /{id}/statement` | Parties and statements |
@@ -190,7 +190,7 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `GET …/privacy/parties/{id}/retention`; `POST …/privacy/parties/{id}/erase` | Retention status; erase contact details (`ContactDetails`, any time) or anonymise (`Full`, after the retention period, nothing outstanding). |
 | `GET …/privacy/erasure-candidates`; `GET …/privacy/requests` | Parties ready to anonymise; the register of requests. |
 
-Errors are RFC 9457 problem responses with a stable `code`, such as `unbalanced`, `period_closed`, `segregation_of_duties`, `control_account` or `idempotency_key_reused`.
+Errors are RFC 9457 problem responses with a stable `code`, such as `unbalanced`, `period_closed`, `subledger_closed`, `close_blocked`, `segregation_of_duties`, `control_account` or `idempotency_key_reused`.
 
 ### Posting from another Ecosys product
 

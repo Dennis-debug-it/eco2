@@ -197,11 +197,15 @@ public sealed class PostingEngine(
             ?? throw new DomainException("no_period", $"No accounting period covers {journal.EntryDate:yyyy-MM-dd}. Create the fiscal year first.");
 
         // Share lock: concurrent postings proceed together, but a close waits until they commit.
-        var status = await db.Database.QuerySingleOrDefaultAsync(
-            "SELECT status FROM accounting_periods WHERE id = @p0 AND tenant_id = @p1 FOR SHARE",
-            r => r.GetString(0), ct, period.Id, company.TenantId);
-        if (status != nameof(PeriodStatus.Open))
+        var state = await db.Database.QuerySingleOrDefaultAsync(
+            "SELECT status, closed_subledgers FROM accounting_periods WHERE id = @p0 AND tenant_id = @p1 FOR SHARE",
+            r => (Status: r.GetString(0), Closed: (Subledger)r.GetInt32(1)), ct, period.Id, company.TenantId);
+        if (state.Status != nameof(PeriodStatus.Open))
             throw new DomainException("period_closed", $"Period {period.Name} is closed.");
+        // A closed sub-ledger stops its own postings; general ledger adjustments still go through until the period closes.
+        var ledger = Subledgers.Of(journal.SourceSystem);
+        if (ledger != Subledger.None && state.Closed.HasFlag(ledger))
+            throw new DomainException("subledger_closed", $"{ledger.Label()} is closed for {period.Name}. Date the entry in an open period, or reopen {ledger.Label().ToLowerInvariant()}.");
 
         var currencies = await companies.CurrenciesAsync(company, ct);
         var number = await numbering.NextAsync(company.TenantId, company.Id, journal.EntryDate, DocumentNumbering.Journal, ct);

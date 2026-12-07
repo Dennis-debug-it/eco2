@@ -45,6 +45,7 @@ internal sealed class AccountingPeriodConfiguration : IEntityTypeConfiguration<A
     {
         b.Property(x => x.Name).HasMaxLength(40);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.ClosedSubledgers).HasConversion<int>();
         b.Property(x => x.Version).IsRowVersion();
         b.HasIndex(x => new { x.TenantId, x.CompanyId, x.StartDate, x.EndDate });
         b.HasIndex(x => new { x.FiscalYearId, x.Number }).IsUnique();
@@ -57,6 +58,7 @@ internal sealed class PeriodStatusChangeConfiguration : IEntityTypeConfiguration
     {
         b.Property(x => x.FromStatus).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.ToStatus).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Subledger).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Reason).HasMaxLength(500);
         b.Property(x => x.ChangedBy).HasMaxLength(100);
         b.HasIndex(x => new { x.TenantId, x.PeriodId });

@@ -3493,6 +3493,10 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("ClosedSubledgers")
+                        .HasColumnType("integer")
+                        .HasColumnName("closed_subledgers");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
@@ -3685,6 +3689,11 @@ namespace Ecosys.Finance.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("reason");
+
+                    b.Property<string>("Subledger")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("subledger");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")

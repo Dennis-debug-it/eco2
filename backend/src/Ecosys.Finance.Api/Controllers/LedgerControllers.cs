@@ -1,5 +1,6 @@
 using Ecosys.Finance.Api.Auth;
 using Ecosys.Finance.Api.Contracts;
+using Ecosys.Finance.Domain.Periods;
 using Ecosys.Finance.Infrastructure.Reporting;
 using Ecosys.Finance.Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -75,6 +76,22 @@ public sealed class PeriodsController(PeriodService periods, YearEndService year
     [Authorize(Permissions.PeriodsReopen)]
     public async Task<PeriodResponse> Reopen(Guid companyId, Guid periodId, PeriodStatusRequest request, CancellationToken ct) =>
         PeriodResponse.From(await periods.ReopenAsync(companyId, periodId, request.Reason, ct));
+
+    /// <summary>The month-end checklist: what still stops each sub-ledger, and the period, from closing.</summary>
+    [HttpGet("periods/{periodId:guid}/close-checks")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<PeriodCloseChecklist> CloseChecks(Guid companyId, Guid periodId, CancellationToken ct) =>
+        periods.ChecklistAsync(companyId, periodId, ct);
+
+    [HttpPost("periods/{periodId:guid}/subledgers/{ledger}/close")]
+    [Authorize(Permissions.PeriodsClose)]
+    public async Task<PeriodResponse> CloseSubledger(Guid companyId, Guid periodId, Subledger ledger, PeriodStatusRequest? request, CancellationToken ct) =>
+        PeriodResponse.From(await periods.CloseSubledgerAsync(companyId, periodId, ledger, request?.Reason, ct));
+
+    [HttpPost("periods/{periodId:guid}/subledgers/{ledger}/reopen")]
+    [Authorize(Permissions.PeriodsReopen)]
+    public async Task<PeriodResponse> ReopenSubledger(Guid companyId, Guid periodId, Subledger ledger, PeriodStatusRequest request, CancellationToken ct) =>
+        PeriodResponse.From(await periods.ReopenSubledgerAsync(companyId, periodId, ledger, request.Reason, ct));
 
     [HttpGet("periods/{periodId:guid}/history")]
     [Authorize(Permissions.LedgerView)]

@@ -57,6 +57,46 @@ public class PeriodTests
         Assert.Equal("controller", reopen.ChangedBy);
     }
 
+    [Theory]
+    [InlineData("AR", Subledger.Receivables)]
+    [InlineData("AP", Subledger.Payables)]
+    [InlineData("EXP", Subledger.Payables)]
+    [InlineData("CASH", Subledger.Cash)]
+    [InlineData("FA", Subledger.FixedAssets)]
+    [InlineData("GL", Subledger.None)]
+    [InlineData("HRMIS", Subledger.None)]
+    [InlineData(null, Subledger.None)]
+    public void Journals_belong_to_the_sub_ledger_of_their_source(string? source, Subledger expected) =>
+        Assert.Equal(expected, Subledgers.Of(source));
+
+    [Fact]
+    public void Sub_ledgers_close_one_at_a_time_and_reopen_only_in_an_open_period()
+    {
+        var period = FiscalYear.Create(CompanyId, "FY2026", new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)).Periods[0];
+
+        var change = period.CloseSubledger(Subledger.Receivables, "controller", "AR done", Now);
+        Assert.Equal(Subledger.Receivables, change.Subledger);
+        Assert.True(period.IsClosedFor(Subledger.Receivables));
+        Assert.False(period.IsClosedFor(Subledger.Payables));
+        Assert.False(period.IsClosedFor(Subledger.None));
+        Assert.Equal(PeriodStatus.Open, period.Status);
+        Assert.Equal("subledger_closed", Assert.ThrowsAny<DomainException>(() => period.CloseSubledger(Subledger.Receivables, "c", null, Now)).Code);
+        Assert.Equal("validation", Assert.ThrowsAny<DomainException>(() => period.CloseSubledger(Subledger.All, "c", null, Now)).Code);
+
+        period.Close("controller", null, Now);
+        Assert.Equal(Subledger.All, period.ClosedSubledgers);
+        Assert.Equal("period_closed", Assert.ThrowsAny<DomainException>(() => period.ReopenSubledger(Subledger.Cash, "c", "Late", Now)).Code);
+
+        // Reopening the period for an adjustment keeps the sub-ledgers closed.
+        period.Reopen("controller", "Audit adjustment", Now);
+        Assert.Equal(Subledger.All, period.ClosedSubledgers);
+        Assert.ThrowsAny<DomainException>(() => period.ReopenSubledger(Subledger.Cash, "c", " ", Now));
+        var reopen = period.ReopenSubledger(Subledger.Cash, "controller", "Bank charge", Now);
+        Assert.Equal((PeriodStatus.Open, Subledger.Cash), (reopen.ToStatus, reopen.Subledger));
+        Assert.False(period.IsClosedFor(Subledger.Cash));
+        Assert.Equal("subledger_open", Assert.ThrowsAny<DomainException>(() => period.ReopenSubledger(Subledger.Cash, "c", "Again", Now)).Code);
+    }
+
     private static void AssertContiguous(FiscalYear year)
     {
         Assert.Equal(year.StartDate, year.Periods[0].StartDate);

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, TOKEN_KEY } from "../api/client";
 import { useAction, useCompanyPath, useCompanyQuery, useFiscalYears } from "../api/hooks";
-import type { EtimsQueueStatus, EtimsSettings, EtimsSubmission, FiscalYear, ImportBatch, ImportKind, Period } from "../api/types";
+import type { EtimsQueueStatus, EtimsSettings, EtimsSubmission, FiscalYear, Guid, ImportBatch, ImportKind, Period, PeriodCloseChecklist, Subledger, SubledgerCloseStatus } from "../api/types";
 import { Permission, useSession } from "../auth/session";
 import { Table } from "../components/Table";
 import { Badge, Button, Card, ErrorMessage, Field, Input, PageHeader, QueryState, Select, StatusBadge } from "../components/ui";
@@ -12,6 +12,7 @@ export function Periods() {
   const years = useFiscalYears();
   const { can } = useSession();
   const [reason, setReason] = useState("");
+  const [checking, setChecking] = useState<Guid | null>(null);
   const change = useAction(({ period, action }: { period: Period; action: "close" | "reopen" }) =>
     api.post<Period>(path(`/periods/${period.id}/${action}`), { reason: reason || null }),
   );
@@ -23,7 +24,7 @@ export function Periods() {
     <>
       <PageHeader
         title="Fiscal years and periods"
-        description="Close a month once its sub-ledgers are reconciled. Reopening needs its own permission and a reason, and is recorded."
+        description="Month end runs in order: close each sub-ledger once it reconciles and nothing is waiting in it, then close the period. Reopening needs its own permission and a reason, and is recorded."
         actions={<Input aria-label="Reason for reopening" placeholder="Reason (needed to reopen)" value={reason} onChange={(e) => setReason(e.target.value)} className="w-72" />}
       />
       <ErrorMessage error={change.error ?? closeYear.error ?? addYear.error} />
@@ -53,15 +54,23 @@ export function Periods() {
                     { header: "From", cell: (p) => date(p.startDate) },
                     { header: "To", cell: (p) => date(p.endDate) },
                     { header: "Status", cell: (p) => <StatusBadge status={p.status} /> },
+                    { header: "Sub-ledgers closed", cell: (p) => <SubledgerBadges closed={p.closedSubledgers} /> },
                     {
                       header: "",
                       align: "right",
                       cell: (p) =>
                         p.status === "Open"
-                          ? can(Permission.PeriodsClose) && (
-                              <Button variant="ghost" onClick={() => change.mutate({ period: p, action: "close" })}>
-                                Close
-                              </Button>
+                          ? (
+                              <span className="inline-flex gap-1">
+                                <Button variant="ghost" onClick={() => setChecking(checking === p.id ? null : p.id)} aria-expanded={checking === p.id}>
+                                  {checking === p.id ? "Hide checklist" : "Checklist"}
+                                </Button>
+                                {can(Permission.PeriodsClose) && (
+                                  <Button variant="ghost" onClick={() => change.mutate({ period: p, action: "close" })}>
+                                    Close
+                                  </Button>
+                                )}
+                              </span>
                             )
                           : !year.isClosed && (
                               <Button variant="ghost" disabled={!reason} onClick={() => change.mutate({ period: p, action: "reopen" })} title={reason ? undefined : "Enter a reason first"}>
@@ -71,6 +80,7 @@ export function Periods() {
                     },
                   ]}
                 />
+                {year.periods.some((p) => p.id === checking && p.status === "Open") && <CloseChecklist periodId={checking!} reason={reason} />}
               </Card>
             ))}
             <Card title="Add a fiscal year">
@@ -93,6 +103,88 @@ export function Periods() {
         )}
       </QueryState>
     </>
+  );
+}
+
+const subledgerShort: Record<Subledger, string> = { Receivables: "AR", Payables: "AP", Cash: "Cash", FixedAssets: "FA" };
+const subledgerOrder: Subledger[] = ["Receivables", "Payables", "Cash", "FixedAssets"];
+
+function SubledgerBadges({ closed }: { closed: Subledger[] }) {
+  return (
+    <span className="inline-flex gap-1" aria-label={closed.length ? `Closed: ${closed.join(", ")}` : "None closed"}>
+      {subledgerOrder.map((l) => (
+        <span key={l} className={closed.includes(l) ? "rounded bg-slate-200 px-1.5 text-xs font-medium text-slate-700" : "rounded px-1.5 text-xs text-slate-300"} aria-hidden>
+          {subledgerShort[l]}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The month-end checklist for one period: each sub-ledger's checks, with its own close and reopen. */
+function CloseChecklist({ periodId, reason }: { periodId: Guid; reason: string }) {
+  const path = useCompanyPath();
+  const { can } = useSession();
+  const checks = useCompanyQuery<PeriodCloseChecklist>("close-checks", `/periods/${periodId}/close-checks`);
+  const act = useAction(({ ledger, action }: { ledger: Subledger; action: "close" | "reopen" }) =>
+    api.post<Period>(path(`/periods/${periodId}/subledgers/${ledger}/${action}`), { reason: reason || null }),
+  );
+
+  const action = (s: SubledgerCloseStatus) =>
+    s.closed
+      ? can(Permission.PeriodsReopen) && (
+          <Button variant="ghost" disabled={!reason} title={reason ? undefined : "Enter a reason first"} onClick={() => act.mutate({ ledger: s.ledger, action: "reopen" })}>
+            Reopen
+          </Button>
+        )
+      : can(Permission.PeriodsClose) && (
+          <Button variant="ghost" disabled={!s.ready} title={s.ready ? undefined : "Clear the problems listed first"} onClick={() => act.mutate({ ledger: s.ledger, action: "close" })}>
+            Close
+          </Button>
+        );
+
+  return (
+    <div className="mt-4 border-t border-slate-200 pt-4">
+      <QueryState query={checks}>
+        {(c) => (
+          <>
+            <h3 className="mb-2 text-sm font-semibold text-slate-800">Month-end checklist for {c.period}</h3>
+            <ul className="divide-y divide-slate-100 text-sm">
+              {c.subledgers.map((s) => (
+                <li key={s.ledger} className="flex items-start justify-between gap-4 py-2">
+                  <div>
+                    <p className="font-medium text-slate-800">
+                      {s.label}{" "}
+                      {s.closed ? <Badge>Closed</Badge> : s.ready ? <Badge tone="green">Ready to close</Badge> : <Badge tone="amber">Not ready</Badge>}
+                    </p>
+                    {!s.closed && s.problems.length > 0 && (
+                      <ul className="mt-1 list-disc pl-5 text-slate-600">
+                        {s.problems.map((p) => (
+                          <li key={p} className="first-letter:uppercase">
+                            {p}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  {action(s)}
+                </li>
+              ))}
+              <li className="flex items-start justify-between gap-4 py-2">
+                <div>
+                  <p className="font-medium text-slate-800">
+                    General ledger {c.readyToClose ? <Badge tone="green">Ready to close</Badge> : <Badge tone="amber">Not ready</Badge>}
+                  </p>
+                  {c.pendingJournals > 0 && <p className="mt-1 text-slate-600">{c.pendingJournals} journal(s) dated in the period await approval.</p>}
+                  <p className="mt-1 text-slate-500">Closing the period closes any sub-ledger still open, after the same checks.</p>
+                </div>
+              </li>
+            </ul>
+          </>
+        )}
+      </QueryState>
+      <ErrorMessage error={act.error} />
+    </div>
   );
 }
 
