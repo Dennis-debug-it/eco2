@@ -8,8 +8,10 @@ never production. Turn rate limits off for the run (RateLimiting__Enabled=false)
 
   python3 deploy/perf/baseline.py --url http://localhost:8080 --postings 3000 --clients 8
   python3 deploy/perf/baseline.py --token "$TOKEN"          # a token with finance.* for a test tenant
+  python3 deploy/perf/baseline.py --tenant T --company C     # an existing company, e.g. one loaded by volume.py
 
-Without --token it asks the Development-only /dev/token endpoint for one.
+Without --token it asks the Development-only /dev/token endpoint for one. With --company it posts into that company
+(which must have FY2026 open) instead of creating one; reports then run over everything the company holds.
 """
 import argparse, json, random, time, urllib.request, uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -21,6 +23,8 @@ p.add_argument("--tenant", default=str(uuid.uuid4()))
 p.add_argument("--postings", type=int, default=3000)
 p.add_argument("--clients", type=int, default=8)
 p.add_argument("--invoices", type=int, default=100)
+p.add_argument("--company", help="post into and report on this existing company instead of creating one")
+p.add_argument("--runs", type=int, default=7, help="times each report runs; the median and worst are printed")
 args = p.parse_args()
 
 
@@ -39,11 +43,15 @@ def pct(values, p):
 
 
 token = args.token or call("POST", "/dev/token", {"tenantId": args.tenant, "userId": "perf@example.test"})[1]["access_token"]
-code = "PERF" + uuid.uuid4().hex[:4].upper()
-company = call("POST", "/api/v1/companies", {"code": code, "name": "Performance baseline", "baseCurrency": "KES", "taxPin": "P051111111A",
-                                             "template": "kenya-sme"}, token)[1]
-base = f"/api/v1/companies/{company['id']}"
-call("POST", f"{base}/fiscal-years", {"name": "FY2026", "startDate": "2026-01-01", "endDate": "2026-12-31"}, token)
+if args.company:
+    base = f"/api/v1/companies/{args.company}"
+else:
+    code = "PERF" + uuid.uuid4().hex[:4].upper()
+    company = call("POST", "/api/v1/companies", {"code": code, "name": "Performance baseline", "baseCurrency": "KES", "taxPin": "P051111111A",
+                                                 "template": "kenya-sme"}, token)[1]
+    base = f"/api/v1/companies/{company['id']}"
+    call("POST", f"{base}/fiscal-years", {"name": "FY2026", "startDate": "2026-01-01", "endDate": "2026-12-31"}, token)
+run = uuid.uuid4().hex[:6]
 accounts = {a["code"]: a["id"] for a in call("GET", f"{base}/accounts", None, token)[1]}
 expenses = [accounts[c] for c in ("6100", "6200", "6300") if c in accounts]
 
@@ -51,7 +59,7 @@ expenses = [accounts[c] for c in ("6100", "6200", "6300") if c in accounts]
 def post(i):
     amount = random.randint(100, 100_000)
     return call("POST", f"{base}/postings", {
-        "idempotencyKey": f"perf-{i}", "sourceSystem": "Perf", "sourceReference": f"P-{i}",
+        "idempotencyKey": f"perf-{run}-{i}", "sourceSystem": "Perf", "sourceReference": f"P-{run}-{i}",
         "entryDate": f"2026-{i % 12 + 1:02d}-{i % 27 + 1:02d}", "description": f"Baseline {i}",
         "lines": [{"accountId": random.choice(expenses), "debit": amount, "credit": 0}, {"accountId": accounts["1110"], "debit": 0, "credit": amount}],
     }, token)[0]
@@ -64,7 +72,7 @@ elapsed = time.perf_counter() - started
 print(f"Postings: {args.postings} with {args.clients} clients in {elapsed:.1f} s = {args.postings / elapsed:.0f}/s; "
       f"p50 {pct(latencies, .5):.0f} ms, p95 {pct(latencies, .95):.0f} ms, p99 {pct(latencies, .99):.0f} ms")
 
-customer = call("POST", f"{base}/customers", {"code": "PERF1", "name": "Baseline customer"}, token)[1]
+customer = call("POST", f"{base}/customers", {"code": "PERF" + run.upper(), "name": "Baseline customer"}, token)[1]
 invoices = []
 for _ in range(args.invoices):
     started = time.perf_counter()
@@ -78,9 +86,14 @@ for name, path in [
     ("Trial balance", "/reports/trial-balance?asOf=2026-12-31"),
     ("Profit and loss", "/reports/profit-and-loss?from=2026-01-01&to=2026-12-31"),
     ("Balance sheet", "/reports/balance-sheet?asOf=2026-12-31"),
+    ("Cash flow statement", "/reports/cash-flow?from=2026-01-01&to=2026-12-31"),
     ("Receivables ageing", "/receivables/ageing?asOf=2026-12-31"),
+    ("Payables ageing", "/payables/ageing?asOf=2026-12-31"),
+    ("Receivables to ledger reconciliation", "/receivables/reconciliation?asOf=2026-12-31"),
+    ("VAT return, one month", "/tax/vat-return?from=2026-06-01&to=2026-06-30"),
+    ("Project profitability", "/reports/project-profitability?to=2026-12-31"),
     ("Account ledger, one month", f"/accounts/{accounts['1110']}/ledger?from=2026-06-01&to=2026-06-30"),
     ("Account ledger, full year", f"/accounts/{accounts['1110']}/ledger?from=2026-01-01&to=2026-12-31"),
 ]:
-    runs = sorted(call("GET", base + path, None, token)[0] for _ in range(7))
-    print(f"{name}: median {runs[3]:.0f} ms, worst {runs[-1]:.0f} ms")
+    runs = sorted(call("GET", base + path, None, token)[0] for _ in range(args.runs))
+    print(f"{name}: median {runs[len(runs) // 2]:.0f} ms, worst {runs[-1]:.0f} ms", flush=True)

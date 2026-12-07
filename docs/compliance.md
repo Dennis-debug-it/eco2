@@ -245,7 +245,9 @@ The reviewer is a qualified Kenyan tax adviser, named in the sign-off table. For
 
 ## Open items before production
 
-1. **eTIMS:** certify the live KRA eTIMS client (E3).
+The steps for the eTIMS, ODPC and tax adviser items, and what each brings back into the system, are in [external-actions.md](external-actions.md).
+
+1. **eTIMS:** build the live KRA eTIMS client against KRA's sandbox and certify it (E3). Only the stub exists today.
 2. **Registration and agreements:**
    - Register with the ODPC.
    - Name the DPO.

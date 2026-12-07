@@ -23,6 +23,16 @@ This document covers how the Finance database is protected and how service is re
    - The object storage is write-once (object lock), so ransomware or a mistaken command on the server cannot delete backups.
 
    This is the first choice for any recovery, because it loses the least.
+
+   **Self-hosted setup with pgBackRest** (files in `deploy/postgres/pitr/`):
+   1. Install pgBackRest on the database server (`apt-get install pgbackrest`; version 2.50 was tested).
+   2. Copy `pgbackrest.conf.example` to `/etc/pgbackrest/pgbackrest.conf` and fill in the bucket. The repository key, secret and cipher passphrase come from the secret store as `PGBACKREST_REPO1_S3_KEY`, `PGBACKREST_REPO1_S3_KEY_SECRET` and `PGBACKREST_REPO1_CIPHER_PASS`. The example explains the bucket's versioning and object lock.
+   3. Include `postgresql.pitr.conf` in postgresql.conf and restart PostgreSQL.
+   4. As postgres: `pgbackrest --stanza=ecosys stanza-create`, then `pgbackrest --stanza=ecosys check`, then the first full backup with `pgbackrest --stanza=ecosys --type=full backup`.
+   5. Install `crontab.example` for the postgres user: a weekly full backup, nightly differentials and a daily check.
+   6. Prove it: `deploy/postgres/pitr/pitr-drill.sh` takes a copy of the books into a scratch cluster, backs it up, makes a destructive mistake, recovers to the moment before it and checks the result. Then run the same recovery against the production stanza on a spare server (runbook step 3), and record both in the drill log.
+
+   On a managed database (for example Amazon RDS, Azure Database for PostgreSQL or Google Cloud SQL), turn on automated backups with 35 days of retention and point-in-time restore, and copy snapshots to a second region. The drill is then a restore to a new instance at a chosen time.
 2. **Nightly logical backups** (`deploy/backup/backup.sh`). These are independent of the WAL chain:
    - They restore on any PostgreSQL 16 or later server.
    - Each carries a manifest that the restore test checks the copy against.
@@ -161,6 +171,8 @@ Compare the result with the backup's manifest. Then confirm:
 | Date | Type | Backup | Restore | Result |
 |---|---|---|---|---|
 | 2026-12-05 | Logical restore and API start (development) | Smoke-test database, 352 kB | 1 s, checks 2 s | PASS. Restored to a new database and the API started against it. The trial balance matched the source, and another tenant's token saw nothing (404). The restore test also caught a deliberately wrong manifest count and refused a tampered dump. |
+
+| 2026-12-07 | Point-in-time recovery (development, pgBackRest 2.50) | Full physical backup of a copy of the smoke-test books, 13 MB, 4 s | Recovery to a chosen second, 3 s including WAL replay | PASS. A row written after the backup but before the chosen time was kept, and one written after it was gone. A `TRUNCATE` of the journals after the chosen time was undone. The ledger matched its state before the mistake and balanced, and row-level security was still forced. `deploy/postgres/pitr/pitr-drill.sh`. |
 
 Add a row for every quarterly drill, with production-sized timings.
 
