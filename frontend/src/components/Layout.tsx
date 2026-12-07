@@ -132,6 +132,11 @@ const sections: { title: string; items: NavItem[] }[] = [
         feature: Feature.ProjectAccounting,
       },
       {
+        to: "commitments",
+        label: "Orders and POs",
+        feature: Feature.IntegrationInbox,
+      },
+      {
         to: "reports/profitability",
         label: "Profitability",
         feature: Feature.ProjectAccounting,

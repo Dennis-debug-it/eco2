@@ -283,10 +283,35 @@ History must be imported before the opening balances. The opening balance import
   | projects | `project.upserted` | Creates or updates the project or contract (kind, customer, contract value, estimated total cost) |
   | serviceops, cmms | `workorder.upserted` | Creates or updates a project of kind work order, so job costs can be tagged to it |
   | hrmis | `payroll.posted` | Posts payroll at once: gross and employer contributions by cost centre, department or project; PAYE (2230); NSSF, SHIF, housing levy and NITA (2250); other deductions (2300); net pay (2260). It is refused unless costs equal deductions plus net pay. |
+  | crm | `quotation.approved` | Records an accepted quotation as a **sales order commitment** (nothing posts). The same number again is a revision that replaces the lines. |
+  | crm | `quotation.cancelled` | Cancels it: it leaves the order book and cannot be billed against |
+  | procurement | `po.approved` | Records an approved purchase order as a **commitment** (nothing posts); lines may carry account and project, so committed cost lands in the right place. Resending revises it. |
+  | procurement | `po.closed`, `po.cancelled` | Closes or cancels it; whatever was not received or billed is released |
+  | procurement | `payment.made` | Creates a **draft** supplier payment from the named bank account, allocated to the supplier's posted bills by their invoice number. A bill not yet posted fails the event, so the inbox retries until it is. Withholding is worked out as for any payment. |
+  | serviceops | `workorder.billed`, `contract.billed` | Creates a **draft** sales invoice for the work order or contract period. Every line is tagged to it; lines with no account go to 4200 Sales–services (key `revenue`). |
+  | projects | `milestone.billed` | The same, for a project milestone |
+  | serviceops, projects, cmms | `costs.incurred` | Posts job costs at once, in base currency, tagged to the job. Each line has a type that picks the accounts (table below) unless it names its own. |
+  | cmms | `maintenance.completed` | Posts maintenance like job costs and records it against each asset (by tag or asset number). Lines without dimensions take the asset's branch, cost centre, department and project. |
+  | projects | `budget.approved` | Sets the project's cost budget, and its contract value if given |
+
+  **Commitments.** An invoice naming `quotationNumber`, or a bill or goods received note naming `poNumber`, uses up the commitment by its net amount. For a bill, only its lines that did not come through a goods received note count, so goods are not counted twice. Using more than ordered is allowed, because prices and quantities move, and shows as Used above Total. A voided document or reversed goods received note gives its amount back; a deleted draft removes its use. The party and currency must match the order. `GET commitments` lists them with Total, Used and Open (in their currency and base). Project profitability adds **Committed** (open purchase orders, spread by their lines' projects), **Backlog** (open quotations) and cost against budget including what is committed. A project with no approved finance budget uses the cost budget sent by Projects.
+
+  **Job cost types.** Defaults, each remappable as `costs.{type}` and `costs.{type}.credit`:
+
+  | Type | Debit | Credit | Why the credit |
+  | --- | --- | --- | --- |
+  | Labour | 5200 Direct labour | 6100 Salaries | Payroll already posted the cost; this moves the share spent on the job into cost of sales |
+  | Materials | 5100 Cost of sales | 1300 Inventory | Issued from stock |
+  | Transport | 6700 Transport | 2300 Accrued expenses | Accrued until the supplier bills; code that bill to 2300 |
+  | Subcontract | 5200 Direct labour/subcontractors | 2300 Accrued expenses | As above |
+  | Maintenance | 6800 Repairs and maintenance | 2300 Accrued expenses | As above |
+  | Other | account required | 2300 Accrued expenses | |
+
+  Only the debit carries the project; the credit keeps cost centre and department. That way, moving labour or stock into a project counts once in project costing. `GET reports/fixed-assets/maintenance` gives maintenance, depreciation and cost of ownership per asset; maintenance whose journal was reversed is left out.
 
   Default accounts come from the Kenya chart. Each can be remapped per source under account maps: `grni`, and `payroll.salaries`, `payroll.employer_contributions`, `payroll.paye`, `payroll.nssf`, `payroll.shif`, `payroll.housing_levy`, `payroll.nita`, `payroll.other_deductions` and `payroll.net_pay`.
 
-  Invoices and bills arrive as drafts because a document's numbering, credit limit, approval within limits and eTIMS signing belong to finance. Goods received and payroll post at once because they are accruals already approved in their own systems. Any other event type still uses the generic `lines` payload, which covers ServiceOps job costs and POS takings.
+  Invoices and bills arrive as drafts because a document's numbering, credit limit, approval within limits and eTIMS signing belong to finance. Goods received and payroll post at once because they are accruals already approved in their own systems. Payments arrive as drafts for the same reason: release of money stays with finance's approvers. Commitments post nothing: under IFRS no liability or revenue exists until goods or services change hands. Any other event type still uses the generic `lines` payload, for example POS takings.
 
 ## 25. Intercompany
 

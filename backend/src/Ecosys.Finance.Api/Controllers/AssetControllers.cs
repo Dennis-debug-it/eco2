@@ -180,6 +180,12 @@ public sealed class FixedAssetReportsController(FixedAssetReports reports) : Con
     public Task<AssetReconciliation> Reconciliation(Guid companyId, [FromQuery] DateOnly asOf, CancellationToken ct) =>
         reports.ReconcileAsync(companyId, asOf, ct);
 
+    /// <summary>Maintenance recorded from CMMS and depreciation per asset: what each asset cost to keep in use.</summary>
+    [HttpGet("maintenance")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<AssetMaintenanceReport> Maintenance(Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>
+        reports.MaintenanceAsync(companyId, from, to, ct);
+
     /// <summary>Wear and tear for a fiscal year, and deferred tax at the corporation tax rate (30% for resident companies).</summary>
     [HttpGet("capital-allowances")]
     [Authorize(Permissions.LedgerView)]

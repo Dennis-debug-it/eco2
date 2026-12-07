@@ -83,6 +83,9 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<Domain.Assets.AssetCategory> AssetCategories => Set<Domain.Assets.AssetCategory>();
     public DbSet<Domain.Assets.FixedAsset> FixedAssets => Set<Domain.Assets.FixedAsset>();
     public DbSet<Domain.Assets.AssetEvent> AssetEvents => Set<Domain.Assets.AssetEvent>();
+    public DbSet<Domain.Assets.AssetMaintenance> AssetMaintenance => Set<Domain.Assets.AssetMaintenance>();
+    public DbSet<Domain.Commitments.Commitment> Commitments => Set<Domain.Commitments.Commitment>();
+    public DbSet<Domain.Commitments.CommitmentConsumption> CommitmentConsumptions => Set<Domain.Commitments.CommitmentConsumption>();
     public DbSet<Domain.Claims.ExpenseClaim> ExpenseClaims => Set<Domain.Claims.ExpenseClaim>();
     public DbSet<Domain.Claims.ExpenseClaimSettings> ExpenseClaimSettings => Set<Domain.Claims.ExpenseClaimSettings>();
     public DbSet<Domain.Integration.IntegrationEvent> IntegrationEvents => Set<Domain.Integration.IntegrationEvent>();

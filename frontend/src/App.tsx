@@ -154,6 +154,7 @@ const professionalRoutes: RouteObject[] = [
 
 const enterpriseRoutes: RouteObject[] = [
   { path: "integration", ...lazyPage(enterprise, "IntegrationInbox") },
+  { path: "commitments", ...lazyPage(enterprise, "Commitments") },
   {
     path: "integration/events/:id",
     ...lazyPage(enterprise, "IntegrationEventDetail"),

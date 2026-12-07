@@ -235,3 +235,24 @@ public sealed class IntelligenceController(FinancialIntelligence intelligence) :
     public Task<KeyIndicators> Indicators(Guid companyId, [FromQuery] DateOnly asOf, CancellationToken ct) =>
         intelligence.KeyIndicatorsAsync(companyId, asOf, ct);
 }
+
+/// <summary>
+/// Accepted quotations (from CRM) and approved purchase orders (from Procurement). They post nothing; they arrive through
+/// the integration inbox and give the order book and committed cost. Invoices, bills and goods received notes that name
+/// them use them up.
+/// </summary>
+[RequiresEdition(Edition.Enterprise)]
+[ApiController]
+[Route("api/v1/companies/{companyId:guid}/commitments")]
+public sealed class CommitmentsController(CommitmentReports reports, TimeProvider clock) : ControllerBase
+{
+    [HttpGet]
+    [Authorize(Permissions.LedgerView)]
+    public Task<CommitmentSummary> List(Guid companyId, CancellationToken ct, [FromQuery] Domain.Commitments.CommitmentKind? kind = null,
+        [FromQuery] DateOnly? asOf = null, [FromQuery] bool openOnly = false) =>
+        reports.ListAsync(companyId, asOf ?? Domain.Common.BusinessDate.Today(clock), kind, openOnly, ct);
+
+    [HttpGet("{id:guid}")]
+    [Authorize(Permissions.LedgerView)]
+    public Task<CommitmentDetail> Get(Guid companyId, Guid id, CancellationToken ct) => reports.GetAsync(companyId, id, ct);
+}

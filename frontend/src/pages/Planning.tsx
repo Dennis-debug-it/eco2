@@ -1753,6 +1753,9 @@ interface ProjectRow {
   billedPercent: number | null;
   budgetedCosts: number | null;
   costToBudgetPercent: number | null;
+  committed: number;
+  backlog: number;
+  costToBudgetWithCommittedPercent: number | null;
 }
 
 interface ProjectProfitability {
@@ -1761,6 +1764,8 @@ interface ProjectProfitability {
   revenue: number;
   costs: number;
   margin: number;
+  committed: number;
+  backlog: number;
 }
 
 const pct = (v: number | null) => (v === null ? "" : `${v.toFixed(1)}%`);
@@ -1778,7 +1783,7 @@ export function ProjectProfitabilityPage() {
     <>
       <PageHeader
         title="Project profitability"
-        description="Revenue and costs posted to each project, sub-projects included, with the share of the contract billed and costs against the approved budget."
+        description="Revenue and costs posted to each project, sub-projects included, with the share of the contract billed and costs against the approved budget. Committed is open purchase orders; backlog is accepted quotations not yet invoiced."
         actions={
           <>
             <Field label="From" hint="Blank for the project's life">
@@ -1886,6 +1891,33 @@ export function ProjectProfitabilityPage() {
                     {pct(p.costToBudgetPercent)}
                   </span>
                 ),
+              },
+              {
+                header: "Committed",
+                align: "right",
+                cell: (p) => (p.committed ? money(p.committed) : ""),
+                footer: r.committed ? money(r.committed) : "",
+              },
+              {
+                header: "With committed",
+                align: "right",
+                cell: (p) => (
+                  <span
+                    className={
+                      (p.costToBudgetWithCommittedPercent ?? 0) > 100
+                        ? "text-red-700"
+                        : ""
+                    }
+                  >
+                    {pct(p.costToBudgetWithCommittedPercent)}
+                  </span>
+                ),
+              },
+              {
+                header: "Backlog",
+                align: "right",
+                cell: (p) => (p.backlog ? money(p.backlog) : ""),
+                footer: r.backlog ? money(r.backlog) : "",
               },
             ]}
           />

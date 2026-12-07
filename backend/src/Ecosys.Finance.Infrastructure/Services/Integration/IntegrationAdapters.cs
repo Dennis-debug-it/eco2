@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Ecosys.Finance.Domain.Commitments;
 using Ecosys.Finance.Domain.Common;
 using Ecosys.Finance.Domain.Dimensions;
 using Ecosys.Finance.Domain.Integration;
@@ -27,12 +28,16 @@ public sealed record DocumentLinePayload(string Description, decimal Quantity, d
     string? TaxCode = null, decimal? DiscountPercent = null, string? GrnNumber = null, string? BranchCode = null, string? CostCentreCode = null,
     string? DepartmentCode = null, string? ProjectCode = null);
 
-/// <summary>A sales invoice (CRM, customer by CRM id) or a supplier bill (Procurement, supplier by Procurement id). It arrives as a draft.</summary>
+/// <summary>
+/// A sales invoice (CRM, customer by CRM id) or a supplier bill (Procurement, supplier by Procurement id). It arrives as a draft.
+/// An invoice may name the quotation it bills, and a bill the purchase order: the document uses up that commitment.
+/// </summary>
 public sealed record DocumentPayload(string PartyId, DateOnly Date, List<DocumentLinePayload> Lines, DateOnly? DueDate = null, string? Reference = null,
-    string? Description = null);
+    string? Description = null, string? QuotationNumber = null, string? PoNumber = null);
 
 /// <summary>Goods or services received before the supplier's bill: debits the lines, credits goods received not invoiced.</summary>
-public sealed record GrnPayload(string GrnNumber, string SupplierId, DateOnly Date, List<DocumentLinePayload> Lines, string? Description = null);
+public sealed record GrnPayload(string GrnNumber, string SupplierId, DateOnly Date, List<DocumentLinePayload> Lines, string? Description = null,
+    string? PoNumber = null);
 
 /// <summary>A project, contract or work order, keyed by its code. A customer is named by CRM id or customer code.</summary>
 public sealed record ProjectPayload(string Code, string Name, ProjectKind? Kind = null, ProjectStatus? Status = null, string? CustomerId = null,
@@ -57,12 +62,15 @@ public sealed record AdapterOutcome(string TargetType, Guid TargetId, Guid? Jour
 /// id; invoices and bills arrive as drafts that follow the normal approval, eTIMS and numbering; goods received notes and
 /// payroll post journals at once. Default accounts are the Kenya chart's, and each can be remapped per source.
 /// </summary>
-public sealed class IntegrationAdapters(
+public sealed partial class IntegrationAdapters(
     FinanceDbContext db,
     PostingEngine posting,
     PartyService parties,
     TradeDocumentService documents,
-    DimensionService dimensions)
+    DimensionService dimensions,
+    SettlementService settlements,
+    JournalLineResolver resolver,
+    TimeProvider clock)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -81,6 +89,20 @@ public sealed class IntegrationAdapters(
         ("serviceops", "workorder.upserted", "Creates or updates the work order as a project of kind work order"),
         ("cmms", "workorder.upserted", "Creates or updates the work order as a project of kind work order"),
         ("hrmis", "payroll.posted", "Posts the payroll journal by cost centre"),
+        ("crm", "quotation.approved", "Records the accepted quotation in the order book; invoices naming it use it up"),
+        ("crm", "quotation.cancelled", "Takes the quotation out of the order book"),
+        ("procurement", "po.approved", "Records the purchase order as committed spend; goods received and bills naming it use it up"),
+        ("procurement", "po.closed", "Releases what is left of the purchase order"),
+        ("procurement", "po.cancelled", "Cancels the purchase order"),
+        ("procurement", "payment.made", "Creates a draft supplier payment allocated to the bills it pays"),
+        ("serviceops", "workorder.billed", "Creates a draft sales invoice for the work order, tagged to it"),
+        ("serviceops", "contract.billed", "Creates a draft sales invoice for the contract period, tagged to the contract"),
+        ("projects", "milestone.billed", "Creates a draft sales invoice for the milestone, tagged to the project"),
+        ("serviceops", "costs.incurred", "Posts job costs (labour, materials, transport, subcontract) to the work order"),
+        ("projects", "costs.incurred", "Posts project costs to the project"),
+        ("cmms", "costs.incurred", "Posts maintenance costs to the work order"),
+        ("cmms", "maintenance.completed", "Posts the maintenance cost and links it to the fixed asset"),
+        ("projects", "budget.approved", "Sets the project's approved cost budget and contract value"),
     ];
 
     public static bool Handles(string source, string eventType) => Catalogue.Any(c => c.Source == source && c.EventType == eventType);
@@ -96,6 +118,16 @@ public sealed class IntegrationAdapters(
         ("projects", "project.upserted") => UpsertProjectAsync(company, e, null, ct),
         ("serviceops" or "cmms", "workorder.upserted") => UpsertProjectAsync(company, e, ProjectKind.WorkOrder, ct),
         ("hrmis", "payroll.posted") => PostPayrollAsync(company, e, ct),
+        ("crm", "quotation.approved") => UpsertCommitmentAsync(company, e, CommitmentKind.SalesOrder, ct),
+        ("procurement", "po.approved") => UpsertCommitmentAsync(company, e, CommitmentKind.PurchaseOrder, ct),
+        ("crm", "quotation.cancelled") => CloseCommitmentAsync(company, e, CommitmentKind.SalesOrder, CommitmentStatus.Cancelled, ct),
+        ("procurement", "po.closed") => CloseCommitmentAsync(company, e, CommitmentKind.PurchaseOrder, CommitmentStatus.Closed, ct),
+        ("procurement", "po.cancelled") => CloseCommitmentAsync(company, e, CommitmentKind.PurchaseOrder, CommitmentStatus.Cancelled, ct),
+        ("procurement", "payment.made") => DraftPaymentAsync(company, e, ct),
+        ("serviceops", "workorder.billed" or "contract.billed") or ("projects", "milestone.billed") => DraftBillingAsync(company, e, ct),
+        ("serviceops" or "projects" or "cmms", "costs.incurred") => PostCostsAsync(company, e, maintenance: false, ct),
+        ("cmms", "maintenance.completed") => PostCostsAsync(company, e, maintenance: true, ct),
+        ("projects", "budget.approved") => ApproveProjectBudgetAsync(company, e, ct),
         _ => throw new InvalidOperationException($"No adapter for {e.Source}/{e.EventType}."),
     };
 
@@ -164,11 +196,21 @@ public sealed class IntegrationAdapters(
         var lines = await DocumentLinesAsync(company, e.Source, p.Lines, ledger, ct);
         var document = await documents.CreateAsync(company.Id, ledger, TradeDocumentKind.Invoice,
             new TradeDocumentRequest(party.Id, p.Date, lines, p.DueDate, null, p.Reference ?? e.EventId, p.Description), ct);
+
+        // Bill lines that clear a goods received note were used up when the goods arrived; the rest uses up the order now.
+        if (ledger == TradeLedger.Receivables && p.QuotationNumber is { } quotation)
+            await ConsumeAsync(company, CommitmentKind.SalesOrder, "crm", quotation, party.Id, document.CurrencyCode, p.Date, document.NetAmount, document.Id, null, ct);
+        else if (ledger == TradeLedger.Payables && p.PoNumber is { } po)
+        {
+            var unreceived = p.Lines.Where(l => l.GrnNumber is null).Sum(LineNet);
+            if (unreceived > 0)
+                await ConsumeAsync(company, CommitmentKind.PurchaseOrder, e.Source, po, party.Id, document.CurrencyCode, p.Date, unreceived, document.Id, null, ct);
+        }
         return new AdapterOutcome(ledger == TradeLedger.Receivables ? "SalesInvoice" : "PurchaseBill", document.Id);
     }
 
     private async Task<List<TradeLineRequest>> DocumentLinesAsync(Company company, string source, List<DocumentLinePayload> lines, TradeLedger ledger,
-        CancellationToken ct)
+        CancellationToken ct, Guid? defaultAccount = null)
     {
         var refs = await RefsAsync(company, ct);
         var taxCodes = lines.Select(l => l.TaxCode?.ToUpperInvariant()).OfType<string>().Distinct().ToList();
@@ -182,7 +224,9 @@ public sealed class IntegrationAdapters(
             var l = lines[i];
             if (l.GrnNumber is not null && ledger != TradeLedger.Payables)
                 throw new DomainException("invalid_payload", $"Line {i + 1}: only a supplier bill can name a goods received note.");
-            var account = l.GrnNumber is not null ? grni : await LineAccountAsync(company, source, l.AccountCode, l.Account, i, ct);
+            var account = l.GrnNumber is not null ? grni
+                : l is { AccountCode: null, Account: null } && defaultAccount is { } fallback ? fallback
+                : await LineAccountAsync(company, source, l.AccountCode, l.Account, i, ct);
             Guid? tax = l.TaxCode is { } t ? taxes.TryGetValue(t.ToUpperInvariant(), out var id) ? id
                 : throw new DomainException("mapping_missing", $"Line {i + 1}: no tax code {t}.") : null;
             var dims = refs.Dimensions(l.CostCentreCode, l.DepartmentCode, l.ProjectCode);
@@ -202,7 +246,7 @@ public sealed class IntegrationAdapters(
                 .Select(j => (Guid?)j.Id).FirstOrDefaultAsync(ct)
                 ?? throw new DomainException("grn_not_received", $"Goods received note {group.Key} has not been received; send grn.received first.");
             var received = await db.JournalLines.AsNoTracking().Where(l => l.JournalEntryId == journalId).SumAsync(l => l.BaseDebit, ct);
-            var billed = group.Sum(l => Math.Round(l.Quantity * l.UnitPrice * (1 - (l.DiscountPercent ?? 0m) / 100m), 2));
+            var billed = group.Sum(LineNet);
             if (billed > received)
                 throw new DomainException("grn_overbilled", $"Goods received note {group.Key} was received at {received:N2}; the bill clears {billed:N2}. Put the price difference on its own line.");
         }
@@ -226,7 +270,7 @@ public sealed class IntegrationAdapters(
         for (var i = 0; i < p.Lines.Count; i++)
         {
             var l = p.Lines[i];
-            var amount = Math.Round(l.Quantity * l.UnitPrice * (1 - (l.DiscountPercent ?? 0m) / 100m), 2);
+            var amount = LineNet(l);
             if (amount <= 0) throw new DomainException("invalid_payload", $"Line {i + 1}: the amount must be above zero.");
             specs.Add(new JournalLineSpec(await LineAccountAsync(company, e.Source, l.AccountCode, l.Account, i, ct), amount, 0m, company.BaseCurrency, 1m,
                 refs.Branch(l.BranchCode), l.Description, Dimensions: refs.Dimensions(l.CostCentreCode, l.DepartmentCode, l.ProjectCode)));
@@ -235,6 +279,8 @@ public sealed class IntegrationAdapters(
 
         var journal = await posting.PostDocumentAsync(company, new DocumentPosting("PROCUREMENT", e.EventId, $"inbox:{e.Source}:{e.EventId}", p.Date,
             p.Description ?? $"Goods received {p.GrnNumber} from {supplier.Name}", p.GrnNumber, specs), ct);
+        if (p.PoNumber is { } po)
+            await ConsumeAsync(company, CommitmentKind.PurchaseOrder, e.Source, po, supplier.Id, company.BaseCurrency, p.Date, specs.Sum(x => x.Debit), null, journal.Id, ct);
         return new AdapterOutcome("GoodsReceived", journal.Id, journal.Id);
     }
 
@@ -307,6 +353,9 @@ public sealed class IntegrationAdapters(
     }
 
     // ---- Lookups
+
+    /// <summary>A line's amount net of discount and tax, rounded to cents.</summary>
+    private static decimal LineNet(DocumentLinePayload l) => Math.Round(l.Quantity * l.UnitPrice * (1 - (l.DiscountPercent ?? 0m) / 100m), 2);
 
     private async Task<Guid> LineAccountAsync(Company company, string source, string? code, string? key, int index, CancellationToken ct)
     {

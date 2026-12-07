@@ -180,6 +180,8 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `GET …/reports/fixed-assets/register?asOf=`, `/movements?from=&to=`, `/reconciliation?asOf=`, `/capital-allowances?fiscalYearId=&taxRatePercent=` | Asset register, IAS 16 movement schedule, register to ledger check, wear and tear and deferred tax |
 | `…/expense-claims`: `GET ?status=&mine=`, `POST`; `GET, PUT, DELETE /{id}`; `POST /{id}/submit`, `/approve`, `/finance-approve`, `/return`, `/reject`, `/pay`; `GET, POST /{id}/receipts`; `GET /{id}/receipts/{attachmentId}`; `GET, PUT /settings` | Staff expense claims |
 | `POST …/integration/events` (`finance.postings.system`) | Receive an event: `202` when new, `200` with `duplicate: true` when the same source and event id arrive again, `409 event_conflict` when they arrive with different content |
+| `GET …/commitments?kind=&asOf=&openOnly=`; `GET /{id}` | Accepted quotations and purchase orders with Total, Used and Open, and each use (Enterprise) |
+| `GET …/reports/fixed-assets/maintenance?from=&to=` | Maintenance from CMMS, depreciation and cost of ownership per asset |
 | `GET …/integration/events?status=&source=`; `GET /{id}`; `POST /{id}/retry`, `/ignore`; `GET …/integration/summary`; `GET, PUT …/integration/account-maps`; `DELETE /{id}` | Integration inbox |
 | `GET, PUT …/intercompany/accounts`; `GET, POST …/intercompany/transactions`; `GET /{id}` | Intercompany accounts and transactions, posted to both companies at once |
 | `GET /intercompany/reconciliation?asOf=` | Intercompany balances of every pair of companies, with differences |
@@ -238,13 +240,25 @@ POST /api/v1/companies/{companyId}/integration/events
 
 `GET /integration/event-types` lists the typed events. They are:
 
-- **CRM:** `customer.upserted`, `invoice.created`.
-- **Procurement:** `supplier.upserted`, `grn.received`, `bill.received`.
-- **Projects:** `project.upserted`.
-- **ServiceOps and CMMS:** `workorder.upserted`.
+- **CRM:** `customer.upserted`, `invoice.created`, `quotation.approved`, `quotation.cancelled`.
+- **Procurement:** `supplier.upserted`, `po.approved`, `po.closed`, `po.cancelled`, `grn.received`, `bill.received`, `payment.made`.
+- **Projects:** `project.upserted`, `budget.approved`, `milestone.billed`, `costs.incurred`.
+- **ServiceOps:** `workorder.upserted`, `workorder.billed`, `contract.billed`, `costs.incurred`.
+- **CMMS:** `workorder.upserted`, `costs.incurred`, `maintenance.completed`.
 - **HRMIS:** `payroll.posted`.
 
-Customers, suppliers and projects are keyed by the sender's own id or code. Invoices and bills arrive as drafts. Goods received notes and payroll post at once. See docs/decisions.md section 24 for each payload's effect and default accounts.
+Customers, suppliers and projects are keyed by the sender's own id or code. Invoices, bills and supplier payments arrive as drafts. Goods received notes, job costs, maintenance and payroll post at once. Accepted quotations and purchase orders post nothing; they are commitments that documents naming them use up. See docs/decisions.md section 24 for each payload's effect and default accounts.
+
+```json
+{ "source": "procurement", "eventId": "po-5521-r1", "eventType": "po.approved",
+  "payload": { "number": "PO-5521", "partyId": "SUP-42", "date": "2026-03-02",
+    "lines": [{ "description": "Cable drums", "quantity": 10, "unitPrice": 12000, "accountCode": "5100", "projectCode": "BERTH-7" }] } }
+
+{ "source": "cmms", "eventId": "mwo-88", "eventType": "maintenance.completed",
+  "payload": { "reference": "MWO-88", "date": "2026-03-25", "assetTag": "GEN-01",
+    "lines": [{ "type": "Maintenance", "amount": 7000, "description": "500-hour service" },
+              { "type": "Materials", "amount": 3000, "description": "Filters" }] } }
+```
 
 ```json
 POST /api/v1/companies/{companyId}/integration/events

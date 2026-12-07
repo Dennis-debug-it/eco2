@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<Services.Planning.AllocationService>();
         services.AddScoped<Services.Planning.BudgetService>();
         services.AddScoped<PlanningReports>();
+        services.AddScoped<CommitmentReports>();
         services.AddScoped<CostingReports>();
         services.AddScoped<VarianceExplainer>();
         services.AddScoped<Services.Insights.CategorisationService>();

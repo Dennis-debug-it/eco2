@@ -43,12 +43,16 @@ public sealed record RollingForecast(
 public sealed record ProjectProfitabilityRow(
     Guid ProjectId, string Code, string Name, ProjectStatus? Status, Guid? CustomerId, decimal? ContractValue,
     decimal Revenue, decimal Costs, decimal Margin, decimal? MarginPercent, decimal? BilledPercent,
-    decimal? BudgetedCosts, decimal? CostToBudgetPercent);
+    decimal? BudgetedCosts, decimal? CostToBudgetPercent, decimal Committed, decimal Backlog, decimal? CostToBudgetWithCommittedPercent);
 
+/// <summary>
+/// Committed is open purchase orders for the project's cost; backlog is accepted quotations not yet invoiced. Both are as
+/// at the report's end date and in base currency.
+/// </summary>
 public sealed record ProjectProfitability(DateOnly? From, DateOnly To, string Currency, IReadOnlyList<ProjectProfitabilityRow> Projects,
-    decimal Revenue, decimal Costs, decimal Margin);
+    decimal Revenue, decimal Costs, decimal Margin, decimal Committed, decimal Backlog);
 
-public sealed class PlanningReports(FinanceDbContext db, CompanyContext companies)
+public sealed class PlanningReports(FinanceDbContext db, CompanyContext companies, CommitmentReports commitments)
 {
     public async Task<BudgetVsActual> BudgetVsActualAsync(Guid companyId, Guid budgetId, int? throughPeriod, LineFilter? filter, CancellationToken ct)
     {
@@ -163,6 +167,7 @@ public sealed class PlanningReports(FinanceDbContext db, CompanyContext companie
             new ResolvedLineFilter(null, null, null, projects.Select(p => p.Id).ToList()));
         var approved = await db.Budgets.AsNoTracking()
             .Where(b => b.CompanyId == companyId && b.Kind == BudgetKind.Budget && b.Status == BudgetStatus.Approved).ToListAsync(ct);
+        var open = await commitments.OpenByProjectAsync(companyId, to, ct);
         var expenseAccounts = (await db.Accounts.AsNoTracking().Where(a => a.CompanyId == companyId && a.Type == AccountType.Expense).Select(a => a.Id).ToListAsync(ct)).ToHashSet();
 
         List<Guid> Tree(Guid root)
@@ -179,16 +184,24 @@ public sealed class PlanningReports(FinanceDbContext db, CompanyContext companie
             var revenue = mine.Where(r => r.Type == AccountType.Revenue).Sum(r => r.Amount);
             var costs = mine.Where(r => r.Type == AccountType.Expense).Sum(r => r.Amount);
             var budgeted = approved.SelectMany(b => b.Lines).Where(l => l.ProjectId is { } id && tree.Contains(id) && expenseAccounts.Contains(l.AccountId)).Sum(l => l.Total);
+            // A project approved in Projects carries its own cost budget; a finance budget naming the project takes precedence.
+            if (budgeted == 0 && p.EstimatedTotalCost is > 0) budgeted = p.EstimatedTotalCost.Value;
+            var committed = tree.Sum(id => open.GetValueOrDefault(id).Committed);
+            var backlog = tree.Sum(id => open.GetValueOrDefault(id).Backlog);
             return new ProjectProfitabilityRow(p.Id, p.Code, p.Name, p.ProjectStatus, p.CustomerId, p.ContractValue, revenue, costs, revenue - costs,
                 revenue == 0 ? null : Math.Round((revenue - costs) / revenue * 100, 1),
                 p.ContractValue is > 0 ? Math.Round(revenue / p.ContractValue.Value * 100, 1) : null,
                 budgeted == 0 ? null : budgeted,
-                budgeted == 0 ? null : Math.Round(costs / budgeted * 100, 1));
-        }).Where(r => projectId is not null || r.Revenue != 0 || r.Costs != 0 || r.ContractValue is not null || r.BudgetedCosts is not null).ToList();
+                budgeted == 0 ? null : Math.Round(costs / budgeted * 100, 1),
+                committed, backlog,
+                budgeted == 0 ? null : Math.Round((costs + committed) / budgeted * 100, 1));
+        }).Where(r => projectId is not null || r.Revenue != 0 || r.Costs != 0 || r.ContractValue is not null || r.BudgetedCosts is not null
+            || r.Committed != 0 || r.Backlog != 0).ToList();
 
         // Sub-projects are included in their parents; total only the top level so nothing counts twice.
         var top = result.Where(r => projects.Single(p => p.Id == r.ProjectId).ParentId is not { } parent || result.All(x => x.ProjectId != parent)).ToList();
-        return new ProjectProfitability(from, to, company.BaseCurrency, result, top.Sum(r => r.Revenue), top.Sum(r => r.Costs), top.Sum(r => r.Margin));
+        return new ProjectProfitability(from, to, company.BaseCurrency, result, top.Sum(r => r.Revenue), top.Sum(r => r.Costs), top.Sum(r => r.Margin),
+            top.Sum(r => r.Committed), top.Sum(r => r.Backlog));
     }
 
     private static bool IsFavourable(AccountType type, decimal variance) => type == AccountType.Revenue ? variance >= 0 : variance <= 0;

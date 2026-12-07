@@ -41,8 +41,51 @@ public sealed record CapitalAllowanceSchedule(
     decimal Allowances, decimal BalancingCharges, decimal ClosingValue, decimal CarryingAmount, decimal TemporaryDifference,
     decimal TaxRatePercent, decimal DeferredTaxLiability);
 
+public sealed record AssetMaintenanceRow(
+    Guid AssetId, string Number, string Name, string Category, string? TagNumber, decimal Maintenance, int Jobs, DateOnly? LastMaintained,
+    decimal Depreciation, decimal CostOfOwnership, decimal CarryingAmount, decimal? MaintenanceToCarryingPercent);
+
+/// <summary>
+/// Maintenance recorded against each asset (from CMMS) and depreciation for the same dates: what the asset cost to keep in
+/// use. Maintenance whose journal was reversed is left out. Assets with neither are left out.
+/// </summary>
+public sealed record AssetMaintenanceReport(DateOnly From, DateOnly To, string Currency, IReadOnlyList<AssetMaintenanceRow> Assets,
+    decimal Maintenance, decimal Depreciation, decimal CostOfOwnership);
+
 public sealed class FixedAssetReports(FinanceDbContext db, CompanyContext companies)
 {
+    public async Task<AssetMaintenanceReport> MaintenanceAsync(Guid companyId, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        if (to < from) throw new DomainException("validation", "The end date is before the start date.");
+        var company = await companies.GetAsync(companyId, ct);
+        var maintenance = await db.AssetMaintenance.AsNoTracking()
+            .Where(m => m.CompanyId == companyId && m.Date >= from && m.Date <= to && !db.JournalEntries.Any(j => j.ReversesJournalId == m.JournalId))
+            .GroupBy(m => m.AssetId)
+            .Select(g => new { g.Key, Amount = g.Sum(m => m.Amount), Jobs = g.Select(m => m.Reference).Distinct().Count(), Last = g.Max(m => m.Date) })
+            .ToDictionaryAsync(x => x.Key, ct);
+        var depreciation = await db.AssetEvents.AsNoTracking()
+            .Where(e => e.CompanyId == companyId && e.Type == AssetEventType.Depreciation && e.Date >= from && e.Date <= to)
+            .GroupBy(e => e.AssetId)
+            .ToDictionaryAsync(g => g.Key, g => g.Sum(e => e.DepreciationChange), ct);
+        var ids = maintenance.Keys.Union(depreciation.Keys).ToList();
+        var assets = await db.FixedAssets.AsNoTracking().Where(a => ids.Contains(a.Id)).ToListAsync(ct);
+        var categories = await db.AssetCategories.AsNoTracking().Where(c => c.CompanyId == companyId).ToDictionaryAsync(c => c.Id, c => c.Code, ct);
+        var totals = await TotalsAsync(companyId, null, to, ct);
+
+        var rows = assets.Select(a =>
+        {
+            var m = maintenance.GetValueOrDefault(a.Id);
+            var dep = depreciation.GetValueOrDefault(a.Id);
+            var t = totals.GetValueOrDefault(a.Id);
+            var carrying = t.Cost - t.Depreciation - t.Impairment;
+            var spent = m?.Amount ?? 0m;
+            return new AssetMaintenanceRow(a.Id, a.Number!, a.Name, categories[a.CategoryId], a.TagNumber, spent, m?.Jobs ?? 0, m?.Last,
+                dep, spent + dep, carrying, carrying > 0 && spent > 0 ? Math.Round(spent / carrying * 100, 1) : null);
+        }).Where(r => r.Maintenance != 0 || r.Depreciation != 0).OrderByDescending(r => r.CostOfOwnership).ThenBy(r => r.Number).ToList();
+        return new AssetMaintenanceReport(from, to, company.BaseCurrency, rows, rows.Sum(r => r.Maintenance), rows.Sum(r => r.Depreciation),
+            rows.Sum(r => r.CostOfOwnership));
+    }
+
     public async Task<AssetRegister> RegisterAsync(Guid companyId, DateOnly asOf, Guid? categoryId, CancellationToken ct)
     {
         var company = await companies.GetAsync(companyId, ct);

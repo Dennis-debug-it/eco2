@@ -2377,3 +2377,189 @@ export function CashForecastPage() {
     </>
   );
 }
+
+type CommitmentKind = "SalesOrder" | "PurchaseOrder";
+
+interface CommitmentRow {
+  id: string;
+  kind: CommitmentKind;
+  source: string;
+  number: string;
+  partyCode: string;
+  partyName: string;
+  date: IsoDate;
+  currency: string;
+  status: "Open" | "Closed" | "Cancelled";
+  statusReason: string | null;
+  revision: number;
+  description: string | null;
+  total: number;
+  used: number;
+  open: number;
+  openBase: number;
+}
+
+interface CommitmentSummary {
+  currency: string;
+  commitments: CommitmentRow[];
+  openSalesOrders: number;
+  openPurchaseOrders: number;
+}
+
+/** Accepted quotations from CRM and approved purchase orders from Procurement: the order book and committed cost. */
+export function Commitments() {
+  const [kind, setKind] = useState<CommitmentKind | "">("");
+  const [asOf, setAsOf] = useState(today());
+  const [openOnly, setOpenOnly] = useState(true);
+  const report = useCompanyQuery<CommitmentSummary>(
+    "commitments",
+    "/commitments",
+    { kind: kind || undefined, asOf, openOnly: openOnly ? "true" : undefined },
+  );
+  return (
+    <>
+      <PageHeader
+        title="Orders and purchase orders"
+        description="Quotations customers accepted in CRM and purchase orders approved in Procurement. They post nothing: invoices, bills and goods received notes that name them use them up, and project profitability shows what is left as backlog and committed cost."
+        actions={
+          <>
+            <Field label="Kind">
+              {(id) => (
+                <Select
+                  id={id}
+                  value={kind}
+                  onChange={(e) =>
+                    setKind(e.target.value as CommitmentKind | "")
+                  }
+                >
+                  <option value="">All</option>
+                  <option value="SalesOrder">Accepted quotations</option>
+                  <option value="PurchaseOrder">Purchase orders</option>
+                </Select>
+              )}
+            </Field>
+            <Field label="As at">
+              {(id) => (
+                <Input
+                  id={id}
+                  type="date"
+                  value={asOf}
+                  onChange={(e) => setAsOf(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label="Show">
+              {(id) => (
+                <Select
+                  id={id}
+                  value={openOnly ? "open" : "all"}
+                  onChange={(e) => setOpenOnly(e.target.value === "open")}
+                >
+                  <option value="open">With an open amount</option>
+                  <option value="all">All</option>
+                </Select>
+              )}
+            </Field>
+          </>
+        }
+      />
+      <QueryState query={report}>
+        {(r) => (
+          <>
+            <div className="mb-4 grid gap-4 sm:grid-cols-2">
+              <Card>
+                <div className="text-sm text-gray-500">
+                  Order book ({r.currency})
+                </div>
+                <div className="text-xl font-semibold">
+                  {money(r.openSalesOrders)}
+                </div>
+              </Card>
+              <Card>
+                <div className="text-sm text-gray-500">
+                  Committed on purchase orders ({r.currency})
+                </div>
+                <div className="text-xl font-semibold">
+                  {money(r.openPurchaseOrders)}
+                </div>
+              </Card>
+            </div>
+            <Table
+              dense
+              rows={r.commitments}
+              rowKey={(c) => c.id}
+              empty="None. They arrive from CRM and Procurement through the integration inbox."
+              columns={[
+                {
+                  header: "Number",
+                  cell: (c) => (
+                    <>
+                      {c.number}
+                      {c.revision > 1 && (
+                        <span className="text-gray-500"> rev {c.revision}</span>
+                      )}
+                    </>
+                  ),
+                },
+                {
+                  header: "Kind",
+                  cell: (c) =>
+                    c.kind === "SalesOrder" ? "Quotation" : "Purchase order",
+                },
+                { header: "Date", cell: (c) => date(c.date) },
+                {
+                  header: "Customer or supplier",
+                  cell: (c) => `${c.partyCode} ${c.partyName}`,
+                },
+                {
+                  header: "Status",
+                  cell: (c) => (
+                    <span title={c.statusReason ?? undefined}>
+                      <Badge
+                        tone={
+                          c.status === "Open"
+                            ? "green"
+                            : c.status === "Cancelled"
+                              ? "red"
+                              : "gray"
+                        }
+                      >
+                        {c.status}
+                      </Badge>
+                    </span>
+                  ),
+                },
+                { header: "Currency", cell: (c) => c.currency },
+                {
+                  header: "Total",
+                  align: "right",
+                  cell: (c) => money(c.total),
+                },
+                {
+                  header: "Used",
+                  align: "right",
+                  cell: (c) => (
+                    <span className={c.used > c.total ? "text-red-700" : ""}>
+                      {money(c.used)}
+                    </span>
+                  ),
+                },
+                {
+                  header: "Open",
+                  align: "right",
+                  cell: (c) => money(c.open),
+                },
+                {
+                  header: `Open (${r.currency})`,
+                  align: "right",
+                  cell: (c) => money(c.openBase),
+                  footer: money(sum(r.commitments.map((c) => c.openBase))),
+                },
+              ]}
+            />
+          </>
+        )}
+      </QueryState>
+    </>
+  );
+}

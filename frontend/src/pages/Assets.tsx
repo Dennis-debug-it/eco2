@@ -998,7 +998,30 @@ interface CapitalAllowances {
   deferredTaxLiability: number;
 }
 
-type ReportTab = "register" | "movements" | "reconciliation" | "allowances";
+type ReportTab = "register" | "movements" | "reconciliation" | "allowances" | "maintenance";
+
+interface MaintenanceRow {
+  assetId: string;
+  number: string;
+  name: string;
+  category: string;
+  tagNumber: string | null;
+  maintenance: number;
+  jobs: number;
+  lastMaintained: IsoDate | null;
+  depreciation: number;
+  costOfOwnership: number;
+  carryingAmount: number;
+  maintenanceToCarryingPercent: number | null;
+}
+
+interface MaintenanceReport {
+  currency: string;
+  assets: MaintenanceRow[];
+  maintenance: number;
+  depreciation: number;
+  costOfOwnership: number;
+}
 
 export function AssetReports() {
   const [tab, setTab] = useState<ReportTab>("register");
@@ -1017,11 +1040,13 @@ export function AssetReports() {
     { fiscalYearId, taxRatePercent: parseAmount(taxRate) || undefined },
     tab === "allowances" && !!fiscalYearId,
   );
+  const maintenance = useCompanyQuery<MaintenanceReport>("asset-maintenance", "/reports/fixed-assets/maintenance", range, tab === "maintenance");
   const tabs: [ReportTab, string][] = [
     ["register", "Register"],
     ["movements", "Movements (IAS 16.73)"],
     ["reconciliation", "Ledger check"],
     ["allowances", "Wear and tear"],
+    ["maintenance", "Maintenance and cost of ownership"],
   ];
   const mv = (key: keyof MovementRow, label: string) => ({ header: label, align: "right" as const, cell: (r: MovementRow) => money(r[key] as number), footer: movements.data ? money(movements.data.total[key] as number) : "" });
 
@@ -1032,7 +1057,7 @@ export function AssetReports() {
         actions={
           <>
             {(tab === "register" || tab === "reconciliation") && <Field label="As at">{(id) => <Input id={id} type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />}</Field>}
-            {tab === "movements" && (
+            {(tab === "movements" || tab === "maintenance") && (
               <>
                 <Field label="From">{(id) => <Input id={id} type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />}</Field>
                 <Field label="To">{(id) => <Input id={id} type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />}</Field>
@@ -1165,6 +1190,34 @@ export function AssetReports() {
                 ]}
               />
             </>
+          )}
+        </QueryState>
+      )}
+      {tab === "maintenance" && (
+        <QueryState query={maintenance}>
+          {(m) => (
+            <Table
+              dense
+              rows={m.assets}
+              rowKey={(a) => a.assetId}
+              empty="No maintenance or depreciation in these dates. Maintenance arrives from CMMS through the integration inbox."
+              columns={[
+                { header: "Asset", cell: (a) => `${a.number} ${a.name}`, footer: `Total (${m.currency})` },
+                { header: "Tag", cell: (a) => a.tagNumber ?? "" },
+                { header: "Category", cell: (a) => a.category },
+                { header: "Jobs", align: "right", cell: (a) => a.jobs || "" },
+                { header: "Last maintained", cell: (a) => (a.lastMaintained ? date(a.lastMaintained) : "") },
+                { header: "Maintenance", align: "right", cell: (a) => money(a.maintenance), footer: money(m.maintenance) },
+                { header: "Depreciation", align: "right", cell: (a) => money(a.depreciation), footer: money(m.depreciation) },
+                { header: "Cost of ownership", align: "right", cell: (a) => money(a.costOfOwnership), footer: money(m.costOfOwnership) },
+                { header: "Carrying amount", align: "right", cell: (a) => money(a.carryingAmount) },
+                {
+                  header: "Maintenance / carrying",
+                  align: "right",
+                  cell: (a) => (a.maintenanceToCarryingPercent === null ? "" : `${a.maintenanceToCarryingPercent.toFixed(1)}%`),
+                },
+              ]}
+            />
           )}
         </QueryState>
       )}
