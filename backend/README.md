@@ -8,7 +8,7 @@ ASP.NET Core 10 REST API with EF Core 10 and PostgreSQL 16. It covers all three 
 - Tax: effective-dated tax codes, VAT, withholding VAT and withholding income tax
 - Cash and banking: bank and cash accounts, transfers, cashbook entries, statement import, matching and reconciliation, the cash position, and M-Pesa C2B receipts
 - KRA eTIMS: invoices and credit notes signed through an outbox, with retries and no duplicate submission
-- Data migration: staged CSV import of masters, open items and the opening trial balance
+- Data migration: staged CSV or Excel (.xlsx) import of masters, open items and the opening trial balance. Every upload (imports, bank statements, budgets) takes either format; a workbook's first visible sheet is read, and errors name the Excel row.
 
 Professional adds dimensions (cost centres, departments, projects), budgets and forecasts, fixed assets with capital allowances, expense claims and project profitability. Enterprise adds intercompany transactions, group consolidation, the integration inbox and financial intelligence (anomaly checks, a 13-week cash forecast and key indicators).
 
@@ -149,14 +149,14 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `POST …/payment-runs` | Draft payments for the bills due by a date |
 | `…/receivables`, `…/payables`: `GET /ageing`, `GET /reconciliation`, `POST /allocations/{id}/reverse` | Ageing, sub-ledger to control account reconciliation |
 | `…/bank-accounts`: `GET, POST`; `GET, PUT /{id}`; `GET /position` | Bank and cash accounts, cash position |
-| `…/bank-accounts/{id}/statements`, `/statement-lines`, `/auto-match`, `/{lineId}/match`, `/{lineId}/book` | Statement import (CSV) and matching |
+| `…/bank-accounts/{id}/statements`, `/statement-lines`, `/auto-match`, `/{lineId}/match`, `/{lineId}/book` | Statement import (CSV or Excel) and matching |
 | `…/bank-accounts/{id}/reconciliation`; `GET, POST …/reconciliations` | Reconciliation preview and completion |
 | `GET, POST …/transfers`; `POST …/transfers/{id}/void` | Transfers between bank and cash accounts |
 | `GET, POST …/cashbook-entries`; `GET …/{id}`; `POST …/{id}/void` | Bank charges, petty cash and other direct entries |
 | `…/mpesa`: `GET, POST /endpoints`; `DELETE /endpoints/{id}`; `GET /transactions`; `POST /transactions/{id}/assign` | M-Pesa Paybill and Till, review queue |
 | `POST /mpesa/c2b/{secret}/validation`, `/confirmation` | Daraja C2B callbacks (no token; the secret is in the URL) |
 | `…/etims`: `GET, PUT /settings`; `GET /status`; `GET /submissions`; `POST /submissions/{id}/retry` | KRA eTIMS |
-| `…/imports`: `GET /templates/{kind}`; `POST ?kind=&openingDate=`; `GET`; `GET /{id}`; `POST /{id}/commit`, `/discard` | Data migration. Kinds: `Accounts`, `Customers`, `Suppliers`, `MonthlyHistory`, `OpenReceivables`, `OpenPayables`, `OpeningBalances`, in that order. |
+| `…/imports`: `GET /templates/{kind}?format=csv\|xlsx`; `POST ?kind=&openingDate=`; `GET`; `GET /{id}`; `POST /{id}/commit`, `/discard` | Data migration. Kinds: `Accounts`, `Customers`, `Suppliers`, `MonthlyHistory`, `OpenReceivables`, `OpenPayables`, `OpeningBalances`, in that order. |
 | `GET …/reports/trial-balance?asOf=&from=`, `…/profit-and-loss?from=&to=`, `…/balance-sheet?asOf=` | Financial statements |
 | `GET …/reports/cash-flow?from=&to=` | Statement of cash flows (indirect method) |
 | `…/recurring-journals`: `GET, POST`; `GET, PUT, DELETE /{id}`; `GET /{id}/journals`; `POST /{id}/approve`, `/pause`, `/resume`, `/end`; `POST /run-due` | Recurring journals; manual journals also take `autoReverseOn` for accruals |
@@ -171,7 +171,7 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `GET …/{documents}/{id}/pdf`; `GET …/customers/{id}/statement.pdf` | Tax invoice, credit note or bill as PDF; party statement PDF |
 | `GET, POST …/attachments`; `GET …/attachments/{id}/content`; `POST …/attachments/{id}/remove` | Supporting documents (PDF, images, Office, CSV; 10 MB). Removal keeps the file for the retention period. |
 | `…/dimensions`: `GET ?type=`, `POST`; `GET, PUT /{id}`; `PUT /{id}/project`; `GET, PUT /rules` | Cost centres, departments and projects; accounts that require them. Lines take `costCentreId`, `departmentId`, `projectId`. |
-| `…/budgets`: `GET ?fiscalYearId=&kind=`, `POST`; `GET, PUT, DELETE /{id}`; `GET /template.csv`; `POST /{id}/import`, `/submit`, `/return`, `/approve`, `/revise`, `/roll-forward` | Budgets and forecasts by account, period and dimension |
+| `…/budgets`: `GET ?fiscalYearId=&kind=`, `POST`; `GET, PUT, DELETE /{id}`; `GET /template.csv`, `/template.xlsx`; `POST /{id}/import`, `/submit`, `/return`, `/approve`, `/revise`, `/roll-forward` | Budgets and forecasts by account, period and dimension |
 | `GET …/reports/budget-vs-actual?budgetId=&throughPeriod=`, `…/rolling-forecast?forecastId=&asOf=`, `…/project-profitability?from=&to=` | Planning reports. Budget vs actual and the profit and loss take `branchId`, `costCentreId`, `departmentId`, `projectId`. |
 | `…/asset-categories`: `GET, POST`; `PUT /{id}` | Asset categories: accounts, depreciation defaults, wear and tear rate |
 | `…/fixed-assets`: `GET ?status=&categoryId=`, `POST`; `GET, PUT, DELETE /{id}`; `GET /{id}/history`; `POST /{id}/capitalise`, `/revalue`, `/impair`, `/transfer`, `/dispose` | Fixed asset register |

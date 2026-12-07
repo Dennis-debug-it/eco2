@@ -4,6 +4,7 @@ using Ecosys.Finance.Api.Auth;
 using Ecosys.Finance.Api.Contracts;
 using Ecosys.Finance.Domain.Banking;
 using Ecosys.Finance.Domain.Common;
+using Ecosys.Finance.Infrastructure.Services;
 using Ecosys.Finance.Infrastructure.Services.Banking;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -49,16 +50,17 @@ public sealed class BankAccountsController(
         return new CashPositionResponse(asOf, rows, rows.Sum(r => r.BaseBalance));
     }
 
-    /// <summary>Imports a CSV bank or M-Pesa statement, skipping lines already imported, then matches automatically.</summary>
+    /// <summary>Imports a CSV or Excel bank or M-Pesa statement, skipping lines already imported, then matches automatically.</summary>
     [HttpPost("{bankAccountId:guid}/statements")]
     [Authorize(Permissions.CashManage)]
     [RequestSizeLimit(MaxStatementBytes)]
     public async Task<ActionResult<StatementImportResponse>> Import(Guid companyId, Guid bankAccountId, IFormFile file, CancellationToken ct)
     {
         if (file.Length == 0 || file.Length > MaxStatementBytes)
-            throw new DomainException("validation", "Upload a CSV file of up to 10 MB.");
-        using var reader = new StreamReader(file.OpenReadStream(), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        var result = await statements.ImportAsync(companyId, bankAccountId, Path.GetFileName(file.FileName), await reader.ReadToEndAsync(ct), ct);
+            throw new DomainException("validation", "Upload a CSV or Excel (.xlsx) file of up to 10 MB.");
+        await using var stream = file.OpenReadStream();
+        var content = await Spreadsheet.ReadTextAsync(stream, file.FileName, StatementCsv.MaxRows, ct);
+        var result = await statements.ImportAsync(companyId, bankAccountId, Path.GetFileName(file.FileName), content, ct);
         return StatusCode(StatusCodes.Status201Created, StatementImportResponse.From(result));
     }
 

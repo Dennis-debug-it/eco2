@@ -4,6 +4,7 @@ using Ecosys.Finance.Domain.Budgets;
 using Ecosys.Finance.Domain.Common;
 using Ecosys.Finance.Domain.Dimensions;
 using Ecosys.Finance.Infrastructure.Reporting;
+using Ecosys.Finance.Infrastructure.Services;
 using Ecosys.Finance.Infrastructure.Services.Planning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -141,18 +142,27 @@ public sealed class BudgetsController(BudgetService service, Infrastructure.Pers
     [HttpGet("template.csv")]
     [Authorize(Permissions.LedgerView)]
     public FileContentResult Template([FromQuery] int periods = 12) =>
-        File(Encoding.UTF8.GetBytes("account_code,branch_code,cost_centre,department,project," + string.Join(",", Enumerable.Range(1, Math.Clamp(periods, 1, 13)).Select(n => $"p{n}")) + ",annual\n"),
-            "text/csv", "budget-template.csv");
+        File(Encoding.UTF8.GetBytes(string.Join(",", BudgetHeadings(periods)) + "\n"), "text/csv", "budget-template.csv");
 
-    /// <summary>Replaces a draft's lines from a CSV file.</summary>
+    /// <summary>The same columns as an Excel workbook.</summary>
+    [HttpGet("template.xlsx")]
+    [Authorize(Permissions.LedgerView)]
+    public FileContentResult TemplateWorkbook([FromQuery] int periods = 12) =>
+        File(Spreadsheet.Template("Budget", BudgetHeadings(periods)), Spreadsheet.ContentType, "budget-template.xlsx");
+
+    private static List<string> BudgetHeadings(int periods) =>
+        ["account_code", "branch_code", "cost_centre", "department", "project", .. Enumerable.Range(1, Math.Clamp(periods, 1, 13)).Select(n => $"p{n}"), "annual"];
+
+    /// <summary>Replaces a draft's lines from a CSV or Excel (.xlsx) file.</summary>
     [HttpPost("{id:guid}/import")]
     [Authorize(Permissions.BudgetsManage)]
     [RequestSizeLimit(2 * 1024 * 1024)]
     public async Task<BudgetResponse> Import(Guid companyId, Guid id, IFormFile file, CancellationToken ct)
     {
-        if (file.Length == 0) throw new DomainException("validation", "Upload a CSV file.");
-        using var reader = new StreamReader(file.OpenReadStream(), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        return await Respond(companyId, await service.ImportLinesAsync(companyId, id, await reader.ReadToEndAsync(ct), ct), ct);
+        if (file.Length == 0) throw new DomainException("validation", "Upload a CSV or Excel (.xlsx) file.");
+        await using var stream = file.OpenReadStream();
+        var content = await Spreadsheet.ReadTextAsync(stream, file.FileName, 20_000, ct);
+        return await Respond(companyId, await service.ImportLinesAsync(companyId, id, content, ct), ct);
     }
 
     [HttpPost("{id:guid}/submit")]

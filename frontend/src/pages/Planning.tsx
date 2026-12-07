@@ -936,12 +936,24 @@ function BudgetView({
                 >
                   CSV template
                 </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    void download(
+                      path("/budgets/template.xlsx"),
+                      { periods: b.periodCount },
+                      "budget-template.xlsx",
+                    )
+                  }
+                >
+                  Excel template
+                </Button>
                 <input
                   ref={file}
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   className="hidden"
-                  aria-label="Import CSV"
+                  aria-label="Import lines from a file"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     if (f) importCsv.mutate(f);
@@ -953,7 +965,7 @@ function BudgetView({
                   busy={importCsv.isPending}
                   onClick={() => file.current?.click()}
                 >
-                  Import CSV
+                  Import CSV or Excel
                 </Button>
                 <Button
                   variant="secondary"

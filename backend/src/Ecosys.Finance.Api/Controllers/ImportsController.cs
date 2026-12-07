@@ -3,6 +3,7 @@ using System.Text;
 using Ecosys.Finance.Api.Auth;
 using Ecosys.Finance.Domain.Common;
 using Ecosys.Finance.Domain.Migration;
+using Ecosys.Finance.Infrastructure.Services;
 using Ecosys.Finance.Infrastructure.Services.Migration;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,7 +20,7 @@ public sealed record ImportBatchResponse(
 }
 
 /// <summary>
-/// Data migration from a previous system, one CSV file at a time: upload (validated at once by a dry run),
+/// Data migration from a previous system, one CSV or Excel file at a time: upload (validated at once by a dry run),
 /// review the errors or the summary, then commit or discard. Import in this order: accounts, customers,
 /// suppliers, open receivables, open payables, opening balances.
 /// </summary>
@@ -29,10 +30,15 @@ public sealed record ImportBatchResponse(
 [EnableRateLimiting(RateLimits.Heavy)]
 public sealed class ImportsController(ImportService imports) : ControllerBase
 {
-    /// <summary>An empty CSV file with the column headings for a kind of import.</summary>
+    /// <summary>An empty file with the column headings for a kind of import: CSV, or an Excel workbook with <c>format=xlsx</c>.</summary>
     [HttpGet("templates/{kind}")]
-    public FileContentResult Template(ImportKind kind) =>
-        File(Encoding.UTF8.GetBytes(ImportService.Template(kind)), "text/csv", $"{kind.ToString().ToLowerInvariant()}-template.csv");
+    public FileContentResult Template(ImportKind kind, [FromQuery] string? format = null)
+    {
+        var name = kind.ToString().ToLowerInvariant();
+        return string.Equals(format, "xlsx", StringComparison.OrdinalIgnoreCase)
+            ? File(Spreadsheet.Template(kind.ToString(), ImportService.Headings(kind)), Spreadsheet.ContentType, $"{name}-template.xlsx")
+            : File(Encoding.UTF8.GetBytes(ImportService.Template(kind)), "text/csv", $"{name}-template.csv");
+    }
 
     [HttpPost]
     [RequestSizeLimit(ImportBatch.MaxBytes + 64 * 1024)]
@@ -40,9 +46,10 @@ public sealed class ImportsController(ImportService imports) : ControllerBase
         IFormFile file, CancellationToken ct)
     {
         if (file.Length == 0 || file.Length > ImportBatch.MaxBytes)
-            throw new DomainException("validation", "Upload a CSV file of up to 5 MB.");
-        using var reader = new StreamReader(file.OpenReadStream(), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        var batch = await imports.UploadAsync(companyId, kind, Path.GetFileName(file.FileName), await reader.ReadToEndAsync(ct), openingDate, ct);
+            throw new DomainException("validation", "Upload a CSV or Excel (.xlsx) file of up to 5 MB.");
+        await using var stream = file.OpenReadStream();
+        var content = await Spreadsheet.ReadTextAsync(stream, file.FileName, ImportBatch.MaxRows, ct);
+        var batch = await imports.UploadAsync(companyId, kind, Path.GetFileName(file.FileName), content, openingDate, ct);
         return CreatedAtAction(nameof(Get), new { companyId, batchId = batch.Id }, ImportBatchResponse.From(batch));
     }
 

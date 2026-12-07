@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, TOKEN_KEY } from "../api/client";
+import { api, download } from "../api/client";
 import { useAction, useCompanyPath, useCompanyQuery, useFiscalYears } from "../api/hooks";
 import type { EtimsQueueStatus, EtimsSettings, EtimsSubmission, FiscalYear, Guid, ImportBatch, ImportKind, Period, PeriodCloseChecklist, Subledger, SubledgerCloseStatus } from "../api/types";
 import { Permission, useSession } from "../auth/session";
@@ -326,7 +326,7 @@ export function Imports() {
     <>
       <PageHeader
         title="Data migration"
-        description="Bring balances over from the previous system, one CSV file at a time, in the order below. Each file is checked in full by a dry run; nothing is written until you commit a file with no errors."
+        description="Bring balances over from the previous system, one CSV or Excel (.xlsx) file at a time, in the order below. Each file is checked in full by a dry run; nothing is written until you commit a file with no errors."
         actions={
           <Field label="Opening date" hint="The date balances are taken from">
             {(id) => <Input id={id} type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} />}
@@ -340,10 +340,10 @@ export function Imports() {
             <p className="mb-3 text-sm text-slate-600">{step.help}</p>
             <div className="flex items-center gap-3">
               <label className="inline-flex cursor-pointer items-center rounded-md bg-brand-700 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-brand-800">
-                Upload CSV
+                Upload file
                 <input
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   className="sr-only"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
@@ -352,9 +352,16 @@ export function Imports() {
                   }}
                 />
               </label>
-              <a className="text-sm text-brand-700 hover:underline" href="#" onClick={(e) => { e.preventDefault(); void downloadTemplate(path, step.kind); }}>
-                Template
-              </a>
+              <span className="text-sm text-slate-500">
+                Template:{" "}
+                <a className="text-brand-700 hover:underline" href="#" onClick={(e) => { e.preventDefault(); void downloadTemplate(path, step.kind, "xlsx"); }}>
+                  Excel
+                </a>{" "}
+                ·{" "}
+                <a className="text-brand-700 hover:underline" href="#" onClick={(e) => { e.preventDefault(); void downloadTemplate(path, step.kind, "csv"); }}>
+                  CSV
+                </a>
+              </span>
             </div>
           </Card>
         ))}
@@ -385,15 +392,8 @@ export function Imports() {
   );
 }
 
-async function downloadTemplate(path: (p: string) => string, kind: ImportKind) {
-  const token = sessionStorage.getItem(TOKEN_KEY);
-  const response = await fetch(path(`/imports/templates/${kind}`), { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  const url = URL.createObjectURL(await response.blob());
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${kind.toLowerCase()}-template.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
+function downloadTemplate(path: (p: string) => string, kind: ImportKind, format: "csv" | "xlsx") {
+  return download(path(`/imports/templates/${kind}`), { format }, `${kind.toLowerCase()}-template.${format}`);
 }
 
 function BatchCard({ batch, onCommit, onDiscard, busy }: { batch: ImportBatch; onCommit: () => void; onDiscard: () => void; busy: boolean }) {

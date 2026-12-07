@@ -58,7 +58,9 @@ public sealed class ImportService(
         "withholding_vat_code", "withholding_tax_code", "external_system", "external_id",
     ];
 
-    public static string Template(ImportKind kind) => string.Join(",", Columns[kind].Required.Concat(Columns[kind].Optional)) + "\r\n";
+    public static string Template(ImportKind kind) => string.Join(",", Headings(kind)) + "\r\n";
+
+    public static IReadOnlyList<string> Headings(ImportKind kind) => Columns[kind].Required.Concat(Columns[kind].Optional).ToList();
 
     public async Task<ImportBatch> UploadAsync(Guid companyId, ImportKind kind, string fileName, string content, DateOnly? openingDate, CancellationToken ct)
     {

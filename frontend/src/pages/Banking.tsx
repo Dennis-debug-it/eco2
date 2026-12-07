@@ -128,10 +128,10 @@ export function BankAccountDetail() {
               can(Permission.CashManage) && (
                 <>
                   <label className="inline-flex cursor-pointer items-center rounded-md bg-white px-3 py-1.5 text-sm font-medium shadow-sm ring-1 ring-slate-300 ring-inset hover:bg-slate-50">
-                    {upload.isPending ? "Importing…" : "Import statement (CSV)"}
+                    {upload.isPending ? "Importing…" : "Import statement (CSV or Excel)"}
                     <input
                       type="file"
-                      accept=".csv,text/csv"
+                      accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                       className="sr-only"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
