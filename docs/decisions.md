@@ -417,3 +417,16 @@ People who can read the ledger record explanations against the account and perio
 - **Weekly restore test:** restores the newest dump to a scratch database and checks it against the manifest and the ledger's rules. It records the time taken, which is the measured recovery time, and fails loudly.
 - **Backup role:** the backup must run as a role with `BYPASSRLS`, because every table forces row-level security. Any other role would get an error rather than a silently empty backup.
 - **Performance baseline:** measured with `deploy/perf/baseline.py`. A volume test at the peak figures in nfr.md is a go-live gate.
+
+## 33. Reports at production volume
+
+**Decided and measured.** The volume test is in [nfr.md](nfr.md#volume-test-7-december-2026).
+
+- **Lines carry what reports filter on:** each journal line keeps its journal's company, entry date, posted state and closing mark.
+  - The domain stamps them, and a posted line cannot change.
+  - A deferred trigger checks at commit that every line's posted mark matches its journal's status. A posted line may change only by having that mark turned on, so posting can save the journal and lines in either order.
+  - A partial covering index on (tenant, company, date), for posted lines only, lets the trial balance, statements, cash flow, budget actuals and project costing total lines without reading the table or joining journals.
+- **Why not summary tables:** totals stay exact and immediate, with no refresh to fall behind. Monthly snapshots remain the next step if volumes outgrow the index (nfr.md).
+- **Planner statistics:** extended statistics on (tenant, company) for lines and journals. Company determines tenant. Without them, PostgreSQL halves the row estimate for a large company and picks slow plans.
+- **Ledger paging:** the account ledger is paged by keyset, in (date, journal number, line number) order, 1,000 lines by default. The cursor is opaque. Opening and closing balances cover the whole range, and each page also gives its own opening balance, so running balances continue across pages. Exports read every page, up to 200,000 lines.
+- **Throughput is measured at a steady rate:** latency from clients sending flat out measures the queue, not the service. The target is checked with `baseline.py --rate 50`.

@@ -7,6 +7,7 @@ It creates its own company (Kenyan SME chart, FY2026) and posts into it, so run 
 never production. Turn rate limits off for the run (RateLimiting__Enabled=false), or they cap throughput at 600 requests a minute.
 
   python3 deploy/perf/baseline.py --url http://localhost:8080 --postings 3000 --clients 8
+  python3 deploy/perf/baseline.py --rate 50 --postings 3000  # latency at the target rate, not at saturation
   python3 deploy/perf/baseline.py --token "$TOKEN"          # a token with finance.* for a test tenant
   python3 deploy/perf/baseline.py --tenant T --company C     # an existing company, e.g. one loaded by volume.py
 
@@ -22,6 +23,7 @@ p.add_argument("--token")
 p.add_argument("--tenant", default=str(uuid.uuid4()))
 p.add_argument("--postings", type=int, default=3000)
 p.add_argument("--clients", type=int, default=8)
+p.add_argument("--rate", type=float, help="send postings at this steady rate a second (open loop) instead of as fast as the clients can")
 p.add_argument("--invoices", type=int, default=100)
 p.add_argument("--company", help="post into and report on this existing company instead of creating one")
 p.add_argument("--runs", type=int, default=7, help="times each report runs; the median and worst are printed")
@@ -66,10 +68,21 @@ def post(i):
 
 
 started = time.perf_counter()
-with ThreadPoolExecutor(args.clients) as pool:
-    latencies = list(pool.map(post, range(args.postings)))
+if args.rate:
+    # Open loop: posting i is sent at started + i / rate whatever happened to earlier ones, as independent users would,
+    # so latency shows the service at that load rather than the queue a fixed set of busy clients builds.
+    def paced(i):
+        time.sleep(max(0.0, started + i / args.rate - time.perf_counter()))
+        return post(i)
+    with ThreadPoolExecutor(max(args.clients, int(args.rate * 2))) as pool:
+        latencies = list(pool.map(paced, range(args.postings)))
+    mode = f"at a steady {args.rate:g}/s"
+else:
+    with ThreadPoolExecutor(args.clients) as pool:
+        latencies = list(pool.map(post, range(args.postings)))
+    mode = f"with {args.clients} clients"
 elapsed = time.perf_counter() - started
-print(f"Postings: {args.postings} with {args.clients} clients in {elapsed:.1f} s = {args.postings / elapsed:.0f}/s; "
+print(f"Postings: {args.postings} {mode} in {elapsed:.1f} s = {args.postings / elapsed:.0f}/s; "
       f"p50 {pct(latencies, .5):.0f} ms, p95 {pct(latencies, .95):.0f} ms, p99 {pct(latencies, .99):.0f} ms")
 
 customer = call("POST", f"{base}/customers", {"code": "PERF" + run.upper(), "name": "Baseline customer"}, token)[1]

@@ -138,7 +138,7 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `GET, PUT …/approval-limits`; `DELETE …/approval-limits/{id}` | Approval limits per user and document type |
 | `GET, POST …/approval-delegations`; `POST …/approval-delegations/{id}/revoke`; `GET …/approval-delegations/approvals` | Absence cover: delegate approval limits for up to 90 days; approvals made under a delegation |
 | `GET, POST …/tax-codes`; `PUT …/tax-codes/{id}`; `POST …/rates` | Tax codes with effective-dated rates |
-| `GET, POST …/accounts`; `GET, PUT …/accounts/{id}`; `GET …/ledger?from=&to=` | Chart of accounts and account postings |
+| `GET, POST …/accounts`; `GET, PUT …/accounts/{id}`; `GET …/ledger?from=&to=&after=&limit=` | Chart of accounts and account postings. The ledger comes a page at a time (1,000 lines by default, 5,000 at most); pass `nextCursor` as `after` for the next page. |
 | `GET, POST …/fiscal-years`; `POST …/fiscal-years/{id}/close`, `/reopen` | Fiscal years with monthly periods; year-end close |
 | `POST …/periods/{id}/close`, `/reopen`; `GET …/history`, `…/close-checks`; `POST …/periods/{id}/subledgers/{Receivables\|Payables\|Cash\|FixedAssets}/close`, `/reopen` | Period control. Sub-ledgers close first, each after its checks; closing the period closes the rest. See decision 13. |
 | `GET, POST …/journals`; `GET, PUT, DELETE …/journals/{id}`; `POST …/submit`, `/return`, `/post`, `/reverse` | Manual journals, approval and reversal |

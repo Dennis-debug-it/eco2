@@ -151,14 +151,19 @@ public sealed class TradeReports(FinanceDbContext db, CompanyContext companies, 
     private async Task<Dictionary<Guid, decimal>> RevaluationBalancesAsync(Guid companyId, List<Guid> accountIds, DateOnly asOf, CancellationToken ct)
     {
         var prefix = Services.Ledger.RevaluationService.KeyPrefix;
-        var revaluations = db.JournalEntries.Where(j => j.CompanyId == companyId && j.IdempotencyKey != null && j.IdempotencyKey.StartsWith(prefix));
+        // Start from the few revaluation journals (found by their idempotency key) and their reversals, then read only their
+        // lines; the control accounts themselves hold a line for every document and settlement.
+        var revaluations = db.JournalEntries.Where(j => j.CompanyId == companyId && j.IdempotencyKey != null && j.IdempotencyKey.StartsWith(prefix))
+            .Select(j => j.Id);
+        var journalIds = await db.JournalEntries
+            .Where(j => j.CompanyId == companyId && j.Status == Domain.Journals.JournalStatus.Posted && j.EntryDate <= asOf
+                && (revaluations.Contains(j.Id) || (j.ReversesJournalId != null && revaluations.Contains(j.ReversesJournalId.Value))))
+            .Select(j => j.Id)
+            .ToListAsync(ct);
+        if (journalIds.Count == 0) return [];
         return await (
                 from line in db.JournalLines
-                join journal in db.JournalEntries on line.JournalEntryId equals journal.Id
-                where line.CompanyId == companyId && line.IsPosted && line.EntryDate <= asOf && journal.CompanyId == companyId
-                    && accountIds.Contains(line.AccountId)
-                    && ((journal.IdempotencyKey != null && journal.IdempotencyKey.StartsWith(prefix))
-                        || revaluations.Any(r => r.Id == journal.ReversesJournalId))
+                where journalIds.Contains(line.JournalEntryId) && line.CompanyId == companyId && accountIds.Contains(line.AccountId)
                 group line by line.AccountId into g
                 select new { g.Key, Net = g.Sum(l => l.BaseDebit - l.BaseCredit) })
             .ToDictionaryAsync(x => x.Key, x => x.Net, ct);
