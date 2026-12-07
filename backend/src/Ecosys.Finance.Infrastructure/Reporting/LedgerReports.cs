@@ -83,9 +83,8 @@ public sealed class LedgerReports(FinanceDbContext db, CompanyContext companies)
 
         var postedLines =
             from line in db.JournalLines
-            join journal in db.JournalEntries on line.JournalEntryId equals journal.Id
-            where line.CompanyId == companyId && journal.CompanyId == companyId && journal.Status == JournalStatus.Posted && journal.EntryDate <= asOf && line.EntryDate <= asOf
-            select new { line.AccountId, journal.EntryDate, line.BaseDebit, line.BaseCredit };
+            where line.CompanyId == companyId && line.IsPosted && line.EntryDate <= asOf
+            select new { line.AccountId, line.EntryDate, line.BaseDebit, line.BaseCredit };
 
         var totals = await postedLines
             .GroupBy(l => l.AccountId)
@@ -133,12 +132,14 @@ public sealed class LedgerReports(FinanceDbContext db, CompanyContext companies)
         var posted =
             from line in db.JournalLines
             join journal in db.JournalEntries on line.JournalEntryId equals journal.Id
-            where line.AccountId == accountId && line.CompanyId == companyId && journal.CompanyId == companyId && journal.Status == JournalStatus.Posted
+            where line.AccountId == accountId && line.CompanyId == companyId && line.IsPosted && journal.CompanyId == companyId
             select new { line, journal };
         var inRange = posted.Where(x => x.line.EntryDate >= from && x.line.EntryDate <= to);
 
-        var opening = await posted.Where(x => x.line.EntryDate < from).SumAsync(x => x.line.BaseDebit - x.line.BaseCredit, ct);
-        var closing = opening + await inRange.SumAsync(x => x.line.BaseDebit - x.line.BaseCredit, ct);
+        // Balances need only the lines themselves, not their journals.
+        var accountLines = db.JournalLines.Where(l => l.AccountId == accountId && l.CompanyId == companyId && l.IsPosted);
+        var opening = await accountLines.Where(l => l.EntryDate < from).SumAsync(l => l.BaseDebit - l.BaseCredit, ct);
+        var closing = opening + await accountLines.Where(l => l.EntryDate >= from && l.EntryDate <= to).SumAsync(l => l.BaseDebit - l.BaseCredit, ct);
 
         // Keyset paging: the page starts after the last line of the previous one, in (date, journal number, line number) order.
         var page = inRange;

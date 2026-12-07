@@ -85,6 +85,35 @@ public sealed class IsolationAndIntegrityTests(FinanceApiFactory factory) : ICla
         Assert.Contains("does not balance", ex.MessageText);
     }
 
+    [Fact]
+    public async Task Database_keeps_the_posted_mark_on_lines_in_step_with_the_journal()
+    {
+        var books = await Create(factory);
+        var draft = await books.Maker.Post<JournalResponse>(books.Url("/journals"),
+            Journal(June30, "Draft", Dr(books.Rent, 100m), Cr(books.Cash, 100m)), HttpStatusCode.Created);
+        var posted = await books.Maker.Post<JournalResponse>(books.Url("/postings"), books.SystemPosting("flag-1", June30, 100m), HttpStatusCode.Created);
+
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync();
+
+        // A draft's lines cannot be marked posted, or reports would count them.
+        var forged = await Assert.ThrowsAsync<PostgresException>(() =>
+            Execute(connection, $"UPDATE journal_lines SET is_posted = true WHERE journal_entry_id = '{draft.Id}'"));
+        Assert.Contains("marked posted", forged.MessageText);
+
+        // A posted journal's lines cannot be unmarked or moved out of results.
+        foreach (var change in new[] { "is_posted = false", "is_closing = true" })
+        {
+            var ex = await Assert.ThrowsAsync<PostgresException>(() =>
+                Execute(connection, $"UPDATE journal_lines SET {change} WHERE journal_entry_id = '{posted.Id}'"));
+            Assert.Contains("cannot be changed", ex.MessageText);
+        }
+
+        var tb = await books.Maker.Get<Ecosys.Finance.Infrastructure.Reporting.TrialBalance>(books.Url("/reports/trial-balance?asOf=2026-06-30"));
+        Assert.Equal(100m, tb.Rows.Where(r => r.AccountId == books.Receivables).Sum(r => r.Debit));
+        Assert.DoesNotContain(tb.Rows, r => r.AccountId == books.Rent);
+    }
+
     private static async Task Execute(NpgsqlConnection connection, string sql, NpgsqlTransaction? tx = null)
     {
         await using var command = new NpgsqlCommand(sql, connection, tx);

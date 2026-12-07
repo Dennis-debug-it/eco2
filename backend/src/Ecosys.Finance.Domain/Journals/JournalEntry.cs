@@ -57,7 +57,7 @@ public sealed class JournalEntry : ITenantOwned
         var lineNumber = 1;
         foreach (var line in original._lines.OrderBy(l => l.LineNumber))
             reversal._lines.Add(line.Reversed(lineNumber++));
-        reversal.StampLines();
+        reversal.StampLines(original.Type == JournalType.Closing);
 
         return reversal;
     }
@@ -134,9 +134,11 @@ public sealed class JournalEntry : ITenantOwned
         StampLines();
     }
 
-    private void StampLines()
+    private void StampLines(bool? closing = null)
     {
-        foreach (var line in _lines) line.Stamp(CompanyId, EntryDate);
+        // A reversal of a closing journal is marked when it is created; its lines keep the mark from then on.
+        var isClosing = closing ?? (Type == JournalType.Closing || _lines.Any(l => l.IsClosing));
+        foreach (var line in _lines) line.Stamp(CompanyId, EntryDate, Status == JournalStatus.Posted, isClosing);
     }
 
     public void SetAutoReverse(DateOnly? reverseOn)

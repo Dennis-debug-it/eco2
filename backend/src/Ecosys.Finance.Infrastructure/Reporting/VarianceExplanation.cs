@@ -89,9 +89,8 @@ public sealed partial class VarianceExplainer(FinanceDbContext db, CompanyContex
         var rows = await (
                 from line in filter.Apply(db.JournalLines.AsNoTracking())
                 join journal in db.JournalEntries on line.JournalEntryId equals journal.Id
-                where journal.CompanyId == companyId && line.AccountId == account.Id && journal.Status == JournalStatus.Posted
-                      && journal.EntryDate >= start && journal.EntryDate <= end && journal.Type != JournalType.Closing
-                      && !(journal.Type == JournalType.Reversal && db.JournalEntries.Any(c => c.Id == journal.ReversesJournalId && c.Type == JournalType.Closing))
+                where line.CompanyId == companyId && line.AccountId == account.Id && line.IsPosted && !line.IsClosing
+                      && line.EntryDate >= start && line.EntryDate <= end && journal.CompanyId == companyId
                 select new { journal.Id, journal.EntryDate, Description = line.Description ?? journal.Description, journal.IdempotencyKey, Net = line.BaseDebit - line.BaseCredit })
             .ToListAsync(ct);
         return rows.Select(r => new Line(r.Id, r.EntryDate, r.Description, r.IdempotencyKey, account.Type.IsDebitNormal() ? r.Net : -r.Net)).ToList();

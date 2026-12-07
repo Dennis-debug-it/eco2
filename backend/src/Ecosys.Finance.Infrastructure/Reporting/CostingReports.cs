@@ -335,16 +335,13 @@ public sealed class CostingReports(FinanceDbContext db, CompanyContext companies
     {
         var rows = await (
                 from line in db.JournalLines.AsNoTracking()
-                join journal in db.JournalEntries on line.JournalEntryId equals journal.Id
                 join account in db.Accounts on line.AccountId equals account.Id
-                where line.CompanyId == companyId && journal.CompanyId == companyId && journal.Status == JournalStatus.Posted && journal.EntryDate >= start && line.EntryDate >= start && journal.EntryDate <= end && line.EntryDate <= end
-                      && journal.Type != JournalType.Closing
-                      && !(journal.Type == JournalType.Reversal && db.JournalEntries.Any(c => c.Id == journal.ReversesJournalId && c.Type == JournalType.Closing))
+                where line.CompanyId == companyId && line.IsPosted && !line.IsClosing && line.EntryDate >= start && line.EntryDate <= end
                       && (account.Type == AccountType.Revenue || account.Type == AccountType.Expense)
                 select new
                 {
-                    journal.Id, line.AccountId, account.Type, account.CostType, line.BranchId, line.CostCentreId, line.DepartmentId, line.ProjectId,
-                    journal.EntryDate, Net = line.BaseDebit - line.BaseCredit,
+                    Id = line.JournalEntryId, line.AccountId, account.Type, account.CostType, line.BranchId, line.CostCentreId, line.DepartmentId, line.ProjectId,
+                    line.EntryDate, Net = line.BaseDebit - line.BaseCredit,
                 })
             .ToListAsync(ct);
         return rows.Select(r => new Row(r.Id, r.AccountId, r.Type, r.CostType, r.BranchId, r.CostCentreId, r.DepartmentId, r.ProjectId, r.EntryDate,

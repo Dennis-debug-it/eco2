@@ -168,9 +168,8 @@ public sealed class FinancialStatements(FinanceDbContext db, CompanyContext comp
         // Base-only revaluation lines on cash accounts: exchange differences that are not cash flows.
         var exchangeOnCash = await (
                 from line in db.JournalLines
-                join journal in db.JournalEntries on line.JournalEntryId equals journal.Id
-                where line.CompanyId == companyId && journal.CompanyId == companyId && journal.Status == JournalStatus.Posted
-                    && journal.EntryDate >= @from && journal.EntryDate <= to && line.EntryDate >= @from && line.EntryDate <= to && line.IsBaseOnly && cashIds.Contains(line.AccountId)
+                where line.CompanyId == companyId && line.IsPosted && line.EntryDate >= @from && line.EntryDate <= to
+                    && line.IsBaseOnly && cashIds.Contains(line.AccountId)
                 select line.BaseDebit - line.BaseCredit)
             .SumAsync(ct);
 
@@ -225,20 +224,15 @@ public sealed class FinancialStatements(FinanceDbContext db, CompanyContext comp
     internal async Task<Dictionary<Guid, decimal>> BalancesAsync(Guid companyId, DateOnly? from, DateOnly to, bool excludeClosing, CancellationToken ct,
         LineFilter? filter = null)
     {
+        // Lines carry their journal's company, date, posted state and closing mark, so the totals come from one index
+        // without joining each line to its journal.
         var lines = (await (filter ?? LineFilter.None).ResolveAsync(db, companyId, ct)).Apply(db.JournalLines)
-            .Where(l => l.CompanyId == companyId && l.EntryDate <= to);
+            .Where(l => l.CompanyId == companyId && l.IsPosted && l.EntryDate <= to);
         if (from is { } start) lines = lines.Where(l => l.EntryDate >= start);
-        var journals = db.JournalEntries.Where(j => j.CompanyId == companyId && j.Status == JournalStatus.Posted && j.EntryDate <= to);
-        if (from is { } f) journals = journals.Where(j => j.EntryDate >= f);
-        if (excludeClosing)
-        {
-            journals = journals.Where(j => j.Type != JournalType.Closing
-                && !(j.Type == JournalType.Reversal && db.JournalEntries.Any(c => c.Id == j.ReversesJournalId && c.Type == JournalType.Closing)));
-        }
+        if (excludeClosing) lines = lines.Where(l => !l.IsClosing);
 
         return await (
                 from line in lines
-                join journal in journals on line.JournalEntryId equals journal.Id
                 group line by line.AccountId into g
                 select new { AccountId = g.Key, Net = g.Sum(l => l.BaseDebit - l.BaseCredit) })
             .ToDictionaryAsync(x => x.AccountId, x => x.Net, ct);

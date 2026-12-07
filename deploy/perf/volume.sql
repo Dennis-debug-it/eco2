@@ -54,8 +54,8 @@ SELECT id, :'tenant'::uuid, :'company'::uuid, 'VL-J-' || lpad(g::text, 7, '0'), 
 FROM v_gj;
 
 INSERT INTO journal_lines (id, tenant_id, company_id, entry_date, journal_entry_id, line_number, account_id, currency_code, exchange_rate, debit, credit,
-                           base_debit, base_credit, is_base_only, cost_centre_id, department_id, project_id)
-SELECT gen_random_uuid(), :'tenant'::uuid, :'company'::uuid, j.d, j.id, x.ln, x.acc, :'currency'::char(3), 1, x.dr, x.cr, x.dr, x.cr, false, x.cc, x.dep, x.prj
+                           base_debit, base_credit, is_base_only, is_posted, is_closing, cost_centre_id, department_id, project_id)
+SELECT gen_random_uuid(), :'tenant'::uuid, :'company'::uuid, j.d, j.id, x.ln, x.acc, :'currency'::char(3), 1, x.dr, x.cr, x.dr, x.cr, false, true, false, x.cc, x.dep, x.prj
 FROM v_gj j
 JOIN v_exp e1 ON e1.n = j.e1 JOIN v_exp e2 ON e2.n = j.e2
 LEFT JOIN v_cc cc ON cc.n = j.cc LEFT JOIN v_dep dp ON dp.n = j.dep LEFT JOIN v_prj pj ON pj.n = j.prj
@@ -99,8 +99,8 @@ SELECT sjid, :'tenant'::uuid, :'company'::uuid, CASE WHEN ledger = 'Receivables'
 FROM v_doc WHERE paid_on IS NOT NULL;
 
 INSERT INTO journal_lines (id, tenant_id, company_id, entry_date, journal_entry_id, line_number, account_id, currency_code, exchange_rate, debit, credit,
-                           base_debit, base_credit, is_base_only, project_id)
-SELECT gen_random_uuid(), :'tenant'::uuid, :'company'::uuid, d.d, x.jid, x.ln, x.acc, :'currency'::char(3), 1, x.dr, x.cr, x.dr, x.cr, false, x.prj
+                           base_debit, base_credit, is_base_only, is_posted, is_closing, project_id)
+SELECT gen_random_uuid(), :'tenant'::uuid, :'company'::uuid, d.d, x.jid, x.ln, x.acc, :'currency'::char(3), 1, x.dr, x.cr, x.dr, x.cr, false, true, false, x.prj
 FROM v_doc d CROSS JOIN LATERAL (VALUES
   -- Sales invoice: debit the customer control, credit revenue and output VAT. A bill is the mirror image.
   (d.jid, 1, d.ctl, CASE WHEN d.ledger = 'Receivables' THEN d.total ELSE 0 END, CASE WHEN d.ledger = 'Receivables' THEN 0 ELSE d.total END, NULL::uuid),
@@ -108,7 +108,7 @@ FROM v_doc d CROSS JOIN LATERAL (VALUES
   (d.jid, 3, CASE WHEN d.ledger = 'Receivables' THEN :'vat_out'::uuid ELSE :'vat_in'::uuid END,
    CASE WHEN d.ledger = 'Receivables' THEN 0 ELSE d.tax END, CASE WHEN d.ledger = 'Receivables' THEN d.tax ELSE 0 END, NULL::uuid)) AS x(jid, ln, acc, dr, cr, prj)
 UNION ALL
-SELECT gen_random_uuid(), :'tenant'::uuid, :'company'::uuid, d.paid_on, x.jid, x.ln, x.acc, :'currency'::char(3), 1, x.dr, x.cr, x.dr, x.cr, false, NULL
+SELECT gen_random_uuid(), :'tenant'::uuid, :'company'::uuid, d.paid_on, x.jid, x.ln, x.acc, :'currency'::char(3), 1, x.dr, x.cr, x.dr, x.cr, false, true, false, NULL
 FROM v_doc d CROSS JOIN LATERAL (VALUES
   (d.sjid, 1, :'bank'::uuid, CASE WHEN d.ledger = 'Receivables' THEN d.total ELSE 0 END, CASE WHEN d.ledger = 'Receivables' THEN 0 ELSE d.total END),
   (d.sjid, 2, d.ctl, CASE WHEN d.ledger = 'Receivables' THEN 0 ELSE d.total END, CASE WHEN d.ledger = 'Receivables' THEN d.total ELSE 0 END)) AS x(jid, ln, acc, dr, cr)

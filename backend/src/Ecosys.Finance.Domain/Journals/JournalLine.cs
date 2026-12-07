@@ -19,10 +19,21 @@ public sealed class JournalLine : ITenantOwned
 
     public DateOnly EntryDate { get; private set; }
 
-    internal void Stamp(Guid companyId, DateOnly entryDate)
+    /// <summary>
+    /// True once the journal is posted. With <see cref="IsClosing"/> it lets reports total posted lines without joining
+    /// every line to its journal. The database checks at commit that it always matches the journal's status.
+    /// </summary>
+    public bool IsPosted { get; private set; }
+
+    /// <summary>A line of a year-end closing journal, or of a reversal of one. Results for a period leave these out.</summary>
+    public bool IsClosing { get; private set; }
+
+    internal void Stamp(Guid companyId, DateOnly entryDate, bool posted, bool closing)
     {
         CompanyId = companyId;
         EntryDate = entryDate;
+        IsPosted = posted;
+        IsClosing = closing;
     }
 
     internal static JournalLine From(JournalLineSpec spec, int lineNumber, CurrencyContext currencies)
