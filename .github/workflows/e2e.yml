@@ -45,7 +45,7 @@ jobs:
           echo "PILOT_TENANT=$tenant" >> "$GITHUB_ENV"
           python3 -I deploy/pilot/pilot.py --url http://localhost:8080 --out pilot-output --tenant "$tenant"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
