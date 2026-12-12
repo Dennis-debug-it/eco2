@@ -103,7 +103,7 @@ test("shows April's VAT return and settles it", async () => {
   await page.goto(`${companyPath}/tax/vat-return`);
   await page.getByLabel("From", { exact: true }).fill("2026-04-01");
   await page.getByLabel("To", { exact: true }).fill("2026-04-30");
-  await expect(page.getByText("Output VAT")).toBeVisible();
+  await expect(page.getByText("Output VAT", { exact: true })).toBeVisible();
   const settle = page.getByRole("button", { name: "Settle KES 1,600.00" });
   await expect(settle).toBeVisible();
   await shot("07-vat-return");
