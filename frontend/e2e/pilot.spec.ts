@@ -63,7 +63,7 @@ test("shows the bank account reconciled at 31 March", async () => {
 
 test("enters and posts a sales invoice", async () => {
   await page.goto(`${companyPath}/sales-invoices/new`);
-  await choose(page.getByLabel("Customer"), "C300 ");
+  await choose(page.getByLabel("Customer", { exact: true }), "C300 ");
   await page.getByLabel("Date", { exact: true }).fill("2026-04-10");
   await choose(page.getByLabel("Account, line 1"), "4200 ");
   await page.getByLabel("Description, line 1").fill("April maintenance visit");
@@ -86,9 +86,9 @@ test("enters and posts a sales invoice", async () => {
 
 test("records the customer's receipt against the invoice", async () => {
   await page.goto(`${companyPath}/receipts/new`);
-  await choose(page.getByLabel("Customer"), "C300 ");
+  await choose(page.getByLabel("Customer", { exact: true }), "C300 ");
   await page.getByLabel("Date", { exact: true }).fill("2026-04-20");
-  await choose(page.getByLabel("Received into"), "1110 ");
+  await choose(page.getByLabel("Received into", { exact: true }), "1110 ");
   await page.getByLabel("Reference", { exact: true }).fill("RTGS-E2E-0420");
   await page.getByLabel(`Allocate to ${invoiceNumber}`).fill("11600");
   await shot("05-receipt-form");
