@@ -32,6 +32,8 @@ npm test
 npm run build
 ```
 
+Browser tests of the pilot flow (`npm run e2e`) need the whole stack and the pilot's books: see [e2e/README.md](e2e/README.md). CI runs them on every pull request.
+
 CI runs all three on every change under `frontend/`.
 
 ## What it covers

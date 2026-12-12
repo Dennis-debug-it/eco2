@@ -36,9 +36,10 @@ from decimal import Decimal as D
 p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
 p.add_argument("--url", default="http://localhost:8080")
 p.add_argument("--out", default="pilot-output", help="folder for the exported reports and checks.csv")
+p.add_argument("--tenant", help="tenant id to create the company in (default: a new one), so the browser tests can sign in to it")
 args = p.parse_args()
 
-TENANT = str(uuid.uuid4())
+TENANT = args.tenant or str(uuid.uuid4())
 ZERO = D("0")
 
 
