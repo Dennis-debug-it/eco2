@@ -25,6 +25,9 @@ builder.Services.Configure<Ecosys.Finance.Infrastructure.Services.Insights.Assis
 builder.Services.AddFinanceAuth(builder.Configuration);
 builder.Services.Configure<Ecosys.Finance.Infrastructure.Services.Privacy.PrivacyOptions>(
     builder.Configuration.GetSection(Ecosys.Finance.Infrastructure.Services.Privacy.PrivacyOptions.Section));
+builder.Services.Configure<Ecosys.Finance.Infrastructure.Services.Banking.DarajaOptions>(
+    builder.Configuration.GetSection(Ecosys.Finance.Infrastructure.Services.Banking.DarajaOptions.Section));
+builder.Services.AddMpesaCallbacks(builder.Configuration);
 builder.Services.Configure<Ecosys.Finance.Api.Auth.EntitlementOptions>(builder.Configuration.GetSection(Ecosys.Finance.Api.Auth.EntitlementOptions.Section));
 // Background jobs: M-Pesa retries and the eTIMS outbox. Tests switch them off to drive the work directly.
 if (builder.Configuration.GetValue("BackgroundJobs:Enabled", true))

@@ -30,7 +30,8 @@ public sealed record StatementLineEntryRequest(Guid AccountId, string? Descripti
 
 public sealed record CompleteReconciliationRequest(DateOnly StatementDate, decimal StatementBalance);
 
-public sealed record RegisterMpesaRequest(Guid BankAccountId, string ShortCode);
+/// <summary>RegisterWithSafaricom: also send the callback URLs to Safaricom through Daraja (Mpesa:Daraja must be set up).</summary>
+public sealed record RegisterMpesaRequest(Guid BankAccountId, string ShortCode, bool RegisterWithSafaricom = false);
 
 /// <summary>Receipts a suspense M-Pesa payment to a customer. Allocations default to the oldest open invoices.</summary>
 public sealed record AssignMpesaRequest(Guid CustomerId, IReadOnlyList<Trade.AllocationLineRequest>? Allocations = null, DateOnly? Date = null);

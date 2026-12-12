@@ -165,7 +165,7 @@ All routes are under `/api/v1`. Company routes are under `/api/v1/companies/{com
 | `GET, POST …/transfers`; `POST …/transfers/{id}/void` | Transfers between bank and cash accounts |
 | `GET, POST …/cashbook-entries`; `GET …/{id}`; `POST …/{id}/void` | Bank charges, petty cash and other direct entries |
 | `…/mpesa`: `GET, POST /endpoints`; `DELETE /endpoints/{id}`; `GET /transactions`; `POST /transactions/{id}/assign` | M-Pesa Paybill and Till, review queue |
-| `POST /mpesa/c2b/{secret}/validation`, `/confirmation` | Daraja C2B callbacks (no token; the secret is in the URL) |
+| `POST /c2b/{secret}/validation`, `/confirmation` | Daraja C2B callbacks (no token; the secret is in the URL; only from `Mpesa:Callbacks:AllowedNetworks`). `/mpesa/c2b/…` still answers for endpoints registered before. See [M-Pesa callbacks](#m-pesa-callbacks-and-daraja). |
 | `…/etims`: `GET, PUT /settings`; `GET /status`; `GET /submissions`; `POST /submissions/{id}/retry` | KRA eTIMS |
 | `…/imports`: `GET /templates/{kind}?format=csv\|xlsx`; `POST ?kind=&openingDate=`; `GET`; `GET /{id}`; `POST /{id}/commit`, `/discard` | Data migration. Kinds: `Accounts`, `Customers`, `Suppliers`, `MonthlyHistory`, `OpenReceivables`, `OpenPayables`, `OpeningBalances`, in that order. |
 | `GET …/reports/trial-balance?asOf=&from=`, `…/profit-and-loss?from=&to=`, `…/balance-sheet?asOf=` | Financial statements |
@@ -284,6 +284,23 @@ POST /api/v1/companies/{companyId}/integration/events
   }
 }
 ```
+
+### M-Pesa callbacks and Daraja
+
+Safaricom sends C2B confirmations with no token, so two things prove a callback is genuine: the endpoint's secret in the URL, and Safaricom's address.
+
+| Setting | Meaning |
+| --- | --- |
+| `Mpesa:Callbacks:AllowedNetworks` | Safaricom's callback addresses or CIDR ranges, copied from Safaricom's current published list. Outside Development and Testing, callbacks are refused (403 `callback_address_refused`) while it is empty. Give the same list to Nginx as `MPESA_ALLOWED_IPS`. |
+| `Mpesa:Callbacks:AllowAnyAddress` | `true` accepts any address. For a staging system on the Daraja sandbox only. |
+| `Mpesa:Callbacks:PublicBaseUrl` | The API's public https address, used in the callback URLs. Unset: the address of the request that registers the Paybill. |
+| `Mpesa:Daraja:BaseUrl` | `https://sandbox.safaricom.co.ke` or `https://api.safaricom.co.ke`. Unset: Daraja is off and the URLs are registered by hand on the Daraja portal. |
+| `Mpesa:Daraja:Apps:{shortCode}:ConsumerKey`, `:ConsumerSecret` | The Daraja app linked to a Paybill or Till, from the secret store. `Apps:default` serves any short code without its own. |
+| `Mpesa:Daraja:ResponseType` | What Safaricom does when the validation URL does not answer: `Completed` (default) or `Cancelled`. |
+
+`POST …/mpesa/endpoints` with `"registerWithSafaricom": true` sends the two URLs to Daraja (C2B Register URL v2) straight away. The answer's `safaricom` says whether Safaricom took them; if not, the one-time URLs in the same answer can still be registered by hand. Callback URLs are under `/api/v1/c2b`, because Daraja refuses URLs that contain words such as "mpesa", "safaricom", "sql" or "query" (confirm the current list in the Daraja documentation). The Daraja client follows Safaricom's published API and is tested against recorded answers; check it against the sandbox before production use.
+
+Behind Nginx, the API sees the address Nginx saw (one proxy hop of X-Forwarded-For). If a load balancer sits in front of Nginx, configure Nginx's real IP module for it, or every callback arrives from the load balancer's address.
 
 ### Finance assistant (optional)
 
