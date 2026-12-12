@@ -106,13 +106,15 @@ jobs:
         with:
           global-json-file: backend/global.json
 
-      # The runner image ships PostgreSQL client tools; pg_dump must be at least the server's version (16).
-      - name: PostgreSQL client
+      # Client tools match the server's major version (16, as in docker-compose.yml): a newer pg_restore writes settings,
+      # such as transaction_timeout, that an older server rejects.
+      - name: PostgreSQL client 16
         run: |
-          for v in 18 17 16; do
-            if [ -x "/usr/lib/postgresql/$v/bin/pg_dump" ]; then echo "/usr/lib/postgresql/$v/bin" >> "$GITHUB_PATH"; break; fi
-          done
-          ls /usr/lib/postgresql/
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-16
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+          /usr/lib/postgresql/16/bin/pg_restore --version
 
       - name: Application role
         run: psql -v ON_ERROR_STOP=1 -f deploy/postgres/init/01-app-role.sql

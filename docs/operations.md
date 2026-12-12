@@ -35,6 +35,7 @@ This document covers how the Finance database is protected and how service is re
    On a managed database (for example Amazon RDS, Azure Database for PostgreSQL or Google Cloud SQL), turn on automated backups with 35 days of retention and point-in-time restore, and copy snapshots to a second region. The drill is then a restore to a new instance at a chosen time.
 2. **Nightly logical backups** (`deploy/backup/backup.sh`). These are independent of the WAL chain:
    - They restore on any PostgreSQL 16 or later server.
+   - Run `backup.sh`, `restore.sh` and `restore-test.sh` with PostgreSQL client tools of the same major version as the server. A newer `pg_restore` sends settings, such as `transaction_timeout`, that an older server rejects, and the restore stops.
    - Each carries a manifest that the restore test checks the copy against.
    - They are the long-term copies: 12 month-end and 7 year-end backups, kept as long as the retention period in [compliance.md](compliance.md#retention).
 
