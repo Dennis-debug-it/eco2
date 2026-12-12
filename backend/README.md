@@ -72,6 +72,15 @@ curl -s -X POST http://localhost:8080/dev/token -H 'content-type: application/js
 
 Send the returned `access_token` as `Authorization: Bearer <token>`. By default the token carries every permission. Pass `"permissions": [...]` to try narrower roles.
 
+## Monitoring
+
+- `GET /health`: the API and its database. Use it for liveness and the load balancer.
+- `GET /health/operations`: the work queues as JSON (`Healthy`, `Degraded` with the queues that need a person, or 503 when the checks have stopped). Served on the API port only.
+- Logs are JSON on the console outside Development.
+- Set `OTEL_EXPORTER_OTLP_ENDPOINT` (and optionally `OTEL_SERVICE_NAME`) to send metrics and traces over OpenTelemetry.
+
+The signals and what to alert on are in [docs/operations.md](../docs/operations.md#monitoring-and-alerts).
+
 ## Authentication and permissions
 
 In production, set `Auth:Authority` to the Ecosys authentication server (OpenID Connect). Tokens must carry:

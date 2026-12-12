@@ -456,3 +456,14 @@ People who can read the ledger record explanations against the account and perio
 - **Registration through Daraja** is optional and never blocks setting up the Paybill: Safaricom's refusal is reported with the one-time URLs, which can still be registered by hand.
 - A callback that slips through is still only a receipt against the payer's account reference, and the daily statement check ("missed callbacks") shows any confirmation that is not on Safaricom's statement.
 
+## 35. Monitoring
+
+**Implemented.** The signals and alerts are in [operations.md](operations.md#monitoring-and-alerts).
+
+- **The API checks its own queues:** a background service counts each tenant's eTIMS, integration, email and M-Pesa queues every five minutes, under row-level security, the same way the eTIMS outbox walks tenants.
+- **Three outputs from one count:** a warning log line per alert, named by signal, for log-based alerting; gauges on the `Ecosys.Finance` meter; and `/health/operations`, which reports Degraded rather than failing, so a backed-up queue never takes the API out of a load balancer.
+- **Liveness stays narrow:** `/health` checks only the database. A queue that needs a person is not a reason to restart the API.
+- **Standard telemetry, off by default:** OpenTelemetry over OTLP, switched on by the standard environment variable, so any backend (Grafana, Azure Monitor, Datadog and others) can receive it without a code change.
+- **Secrets stay out of traces:** M-Pesa callback paths and health probes are filtered before tracing.
+- **JSON console logs** in every environment except Development.
+
