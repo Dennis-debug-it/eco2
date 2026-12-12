@@ -28,7 +28,7 @@ Why: integer minor units break down with exchange rates, unit prices and currenc
 - Every document and journal line stores its transaction currency, exchange rate, transaction amount and base-currency amount. Balancing is checked in base currency.
 - Rates are stored per company and date. Documents use the latest rate on or before their date unless the user enters one.
 - **Realised** exchange differences are posted automatically when a foreign-currency receipt or payment is allocated to an invoice or bill at a different rate.
-- **Unrealised** revaluation of open foreign-currency items and bank balances at period end, reversed on the first day of the next period, follows IAS 21 (Decided).
+- **Unrealised** revaluation of open foreign-currency items and bank balances at period end, reversed on the first day of the next period, follows IAS 21 (Implemented: the period-end revaluation posts a journal that reverses itself the next day).
 
 Why: many Kenyan SMEs hold USD accounts and trade with USD suppliers. Retrofitting currency into a live ledger is very expensive.
 
@@ -63,17 +63,17 @@ Why: row-level security gives database-enforced isolation without the migration 
 
 ## 6. Data migration
 
-**Implemented in the first release**, except monthly history (Decided).
+**Implemented in the first release**, including monthly history ([§18](#18-monthly-history-import)).
 
 - CSV templates (download from `GET /imports/templates/{kind}`) for the chart of accounts, customers, suppliers, open receivables, open payables and the opening trial balance. The fixed asset register follows with Fixed Assets (Professional).
 - Import is staged: upload, validate, preview, then commit. Validation is a dry run: every row goes through the same services and posting engine as live work, inside a transaction that is rolled back, so the preview cannot disagree with the commit. Nothing posts until the whole file is valid, and the commit checks the file again against the current books.
 - Open items keep their original numbers, dates and due dates, so ageing and statements carry on from the old system. Their journals are dated the opening date and post the control account against a migration clearing account (the company's suspense account). Sales invoices are not sent to eTIMS again.
 - The opening trial balance posts once per company. Its control account lines go to the clearing account, and it is refused unless each control account equals its migrated open items, so the clearing account nets to zero. Foreign-currency bank accounts carry their foreign balance.
-- History as monthly account balances for up to two prior years, for comparatives and budgets, is Decided: it needs the prior fiscal years set up and will post one journal per month. Transaction-level history stays in the old system, archived read-only.
+- History as monthly account balances for up to two prior years, for comparatives and budgets, is Implemented ([§18](#18-monthly-history-import)): it needs the prior fiscal years set up and posts one journal per month. Transaction-level history stays in the old system, archived read-only.
 
 ## 7. Consolidation and intercompany
 
-**Designed for Enterprise, built in a later release.**
+**Implemented (Enterprise).** Intercompany transactions are in [§25](#25-intercompany) and consolidation in [§26](#26-consolidation); this entry keeps the original decision.
 
 - Journal lines can carry an intercompany counterparty company. Intercompany postings create the mirror entry in the other company.
 - Consolidation translates subsidiaries into the group's presentation currency: closing rate for the balance sheet, average rate for profit and loss, with the difference in a translation reserve (IAS 21). Intercompany balances and transactions are then eliminated.
@@ -90,7 +90,7 @@ Why: row-level security gives database-enforced isolation without the migration 
 
 ## 9. Employee expense claims
 
-**Decided for Professional, built on Accounts Payable.** The employee (from HRMIS) is the payee. Claims have lines with receipts attached and are approved first by the line manager, then by finance. They are reimbursed through a payment run or through payroll. Input VAT is claimed only when the receipt is a valid eTIMS invoice.
+**Implemented (Professional)**, as described in [§22](#22-expense-claims). The decision: built on Accounts Payable. The employee (from HRMIS) is the payee. Claims have lines with receipts attached and are approved first by the line manager, then by finance. They are reimbursed through a payment run or through payroll. Input VAT is claimed only when the receipt is a valid eTIMS invoice.
 
 ## 10. Master data ownership
 
@@ -127,7 +127,7 @@ Customer and supplier records carry `externalSystem` and `externalId`, so synchr
 - A limit can also be set for a role, such as finance-manager or director, taken from the `roles` claim that Ecosys authentication issues. A user's own limit for a document type takes precedence over any role limit; without one, the highest limit among the user's roles applies. Each limit names a user or a role, never both.
 - Documents from sub-ledgers and integrations post through the posting API and are idempotent by key.
 
-Delegated approvals are Decided: a time-boxed delegation record, with the delegate's approvals audited as made on behalf of the delegator.
+Delegated approvals are Implemented ([§17](#17-delegated-approvals)): a time-boxed delegation record, with the delegate's approvals audited as made on behalf of the delegator.
 
 ## 13. Control accounts and period close
 
