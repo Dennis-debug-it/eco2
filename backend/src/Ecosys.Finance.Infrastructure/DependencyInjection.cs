@@ -75,6 +75,8 @@ public static class DependencyInjection
         services.AddScoped<Services.Privacy.PrivacyService>();
         services.AddScoped<Services.Insights.AssistantService>();
         services.AddHttpClient(Services.Insights.AssistantOptions.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(5));
+        services.AddHttpClient(Services.Banking.DarajaOptions.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(30));
+        services.TryAddSingleton<Services.Banking.IDarajaClient, Services.Banking.DarajaClient>();
         services.AddScoped<Services.Assets.FixedAssetService>();
         services.AddScoped<FixedAssetReports>();
         services.AddScoped<Services.Claims.ExpenseClaimService>();

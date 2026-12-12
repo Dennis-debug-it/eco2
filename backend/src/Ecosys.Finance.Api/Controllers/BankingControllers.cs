@@ -8,6 +8,7 @@ using Ecosys.Finance.Infrastructure.Services;
 using Ecosys.Finance.Infrastructure.Services.Banking;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Ecosys.Finance.Api.Controllers;
 
@@ -163,7 +164,7 @@ public sealed class CashController(CashService cash) : ControllerBase
 
 [ApiController]
 [Route("api/v1/companies/{companyId:guid}/mpesa")]
-public sealed class MpesaController(MpesaService mpesa) : ControllerBase
+public sealed class MpesaController(MpesaService mpesa, IDarajaClient daraja, IOptions<MpesaCallbackOptions> callbacks) : ControllerBase
 {
     [HttpGet("endpoints")]
     [Authorize(Permissions.LedgerView)]
@@ -176,9 +177,17 @@ public sealed class MpesaController(MpesaService mpesa) : ControllerBase
     public async Task<ActionResult<MpesaEndpointResponse>> Register(Guid companyId, RegisterMpesaRequest request, CancellationToken ct)
     {
         var (endpoint, secret) = await mpesa.RegisterAsync(companyId, request, ct);
-        var root = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/api/v1/mpesa/c2b/{secret}";
-        return StatusCode(StatusCodes.Status201Created,
-            MpesaEndpointResponse.From(endpoint) with { ConfirmationUrl = $"{root}/confirmation", ValidationUrl = $"{root}/validation" });
+        // Daraja refuses URLs containing "mpesa", so the callbacks are registered under /api/v1/c2b.
+        var publicBase = callbacks.Value.PublicBaseUrl?.TrimEnd('/');
+        var root = $"{(string.IsNullOrWhiteSpace(publicBase) ? $"{Request.Scheme}://{Request.Host}{Request.PathBase}" : publicBase)}/api/v1/c2b/{secret}";
+        var response = MpesaEndpointResponse.From(endpoint) with { ConfirmationUrl = $"{root}/confirmation", ValidationUrl = $"{root}/validation" };
+        if (request.RegisterWithSafaricom)
+        {
+            // CancellationToken.None: the endpoint exists now, so the caller must get its one-time URLs back.
+            var result = await daraja.RegisterUrlsAsync(endpoint.ShortCode, response.ConfirmationUrl!, response.ValidationUrl!, CancellationToken.None);
+            response = response with { Safaricom = new MpesaSafaricomRegistration(result.Registered, result.Message) };
+        }
+        return StatusCode(StatusCodes.Status201Created, response);
     }
 
     [HttpDelete("endpoints/{endpointId:guid}")]
@@ -214,12 +223,15 @@ public sealed class MpesaController(MpesaService mpesa) : ControllerBase
 }
 
 /// <summary>
-/// Daraja C2B callbacks. Safaricom sends no token, so the URL carries the endpoint's secret. Restrict this
-/// path to Safaricom's published IP addresses at the reverse proxy as well.
+/// Daraja C2B callbacks. Safaricom sends no token, so the URL carries the endpoint's secret, and only Safaricom's
+/// addresses are accepted (Mpesa:Callbacks:AllowedNetworks, and the same list at Nginx). New endpoints are given the
+/// /api/v1/c2b URLs; /api/v1/mpesa/c2b stays for endpoints registered before.
 /// </summary>
 [ApiController]
 [AllowAnonymous]
+[Route("api/v1/c2b/{secret}")]
 [Route("api/v1/mpesa/c2b/{secret}")]
+[ServiceFilter(typeof(MpesaCallbackAddressFilter))]
 public sealed class MpesaCallbackController(MpesaService mpesa) : ControllerBase
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

@@ -71,10 +71,13 @@ public sealed record BankReconciliationResponse(
 
 /// <summary>The secret appears only in the response to registration. Register the two URLs with Safaricom (Daraja C2B RegisterURL).</summary>
 public sealed record MpesaEndpointResponse(Guid Id, Guid BankAccountId, string ShortCode, bool IsActive, DateTimeOffset CreatedAt,
-    string? ConfirmationUrl = null, string? ValidationUrl = null)
+    string? ConfirmationUrl = null, string? ValidationUrl = null, MpesaSafaricomRegistration? Safaricom = null)
 {
     public static MpesaEndpointResponse From(MpesaEndpoint e) => new(e.Id, e.BankAccountId, e.ShortCode, e.IsActive, e.CreatedAt);
 }
+
+/// <summary>Whether Safaricom accepted the callback URLs. Not registered: register them on the Daraja portal instead.</summary>
+public sealed record MpesaSafaricomRegistration(bool Registered, string Message);
 
 public sealed record MpesaTransactionResponse(
     Guid Id, string TransId, string? TransType, DateTimeOffset TransTime, decimal Amount, string? BillRefNumber, string? Msisdn,

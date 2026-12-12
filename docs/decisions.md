@@ -445,3 +445,14 @@ People who can read the ledger record explanations against the account and perio
 - **Planner statistics:** extended statistics on (tenant, company) for lines and journals. Company determines tenant. Without them, PostgreSQL halves the row estimate for a large company and picks slow plans.
 - **Ledger paging:** the account ledger is paged by keyset, in (date, journal number, line number) order, 1,000 lines by default. The cursor is opaque. Opening and closing balances cover the whole range, and each page also gives its own opening balance, so running balances continue across pages. Exports read every page, up to 200,000 lines.
 - **Throughput is measured at a steady rate:** latency from clients sending flat out measures the queue, not the service. The target is checked with `baseline.py --rate 50`.
+
+## 34. M-Pesa callback security
+
+**Implemented.** A C2B confirmation creates a customer receipt, so a forged one would put money in the books that never arrived. Safaricom signs nothing, so the defences are:
+
+- **A secret per Paybill or Till** in the callback URL, 32 random bytes in hex, stored only as a hash and shown once. Hex also keeps the URL clear of the words Daraja refuses.
+- **Safaricom's addresses only**, checked twice: by Nginx (`MPESA_ALLOWED_IPS`) and by the API (`Mpesa:Callbacks:AllowedNetworks`). The API fails closed: outside Development and Testing an empty list refuses every callback, and a list that does not parse stops the API starting. The address list is Safaricom's and changes; it is configuration, never code.
+- **The secret stays out of logs**: Nginx does not log the callback paths.
+- **Registration through Daraja** is optional and never blocks setting up the Paybill: Safaricom's refusal is reported with the one-time URLs, which can still be registered by hand.
+- A callback that slips through is still only a receipt against the payer's account reference, and the daily statement check ("missed callbacks") shows any confirmation that is not on Safaricom's statement.
+
