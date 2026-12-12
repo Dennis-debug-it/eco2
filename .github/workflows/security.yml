@@ -80,7 +80,21 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/dependency-review-action@v4
+      # Dependency review needs the repository's dependency graph (Settings > Advanced Security > Dependency graph).
+      # Until an admin turns it on, say so rather than fail every pull request; once it is on, the review blocks as below.
+      - name: Check the dependency graph is on
+        id: graph
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/dependency-graph/sbom" --silent 2>/dev/null; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Dependency review not run::The repository's dependency graph is off. Turn it on in Settings > Advanced Security to review new dependencies on each pull request (see SECURITY.md)."
+          fi
+      - if: steps.graph.outputs.enabled == 'true'
+        uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
           # Licences a closed hosted product cannot take on.

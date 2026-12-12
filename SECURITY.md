@@ -20,6 +20,7 @@ Reports are acknowledged within three working days.
 
 These are settings, not files, so a repository admin turns them on under Settings → Code security:
 
+- Dependency graph (dependency review on pull requests is skipped, with a warning, until it is on)
 - Dependabot alerts and Dependabot security updates
 - Secret scanning and push protection
 - Private vulnerability reporting
