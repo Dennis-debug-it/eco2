@@ -50,6 +50,10 @@ public static class DependencyInjection
         services.AddScoped<Services.Banking.BankReconciliationService>();
         services.AddScoped<Services.Banking.BankOpeningService>();
         services.AddScoped<Services.Banking.MpesaService>();
+        services.AddSingleton<Services.Monitoring.OperationsState>();
+        services.AddScoped<Services.Monitoring.OperationsCounter>();
+        services.AddSingleton<Services.Monitoring.OperationsMonitorService>();
+        services.AddSingleton<Services.Monitoring.FinanceMetrics>();
         services.TryAddSingleton<Services.Etims.IEtimsClient, Services.Etims.StubEtimsClient>();
         services.AddScoped<Services.Etims.EtimsService>();
         services.AddScoped<Services.Migration.ImportService>();

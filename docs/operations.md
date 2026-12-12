@@ -79,15 +79,27 @@ It appends PASS or FAIL, with the time to restore (the measured RTO for the data
 
 ### Monitoring and alerts
 
-| Signal | Alert when |
-|---|---|
-| `backup.sh` exit code | Not 0, or no new backup in 26 hours. |
-| `restore-test.sh` exit code | Not 0, or no PASS in 8 days. |
-| WAL archiving (`pg_stat_archiver.failed_count`, age of the last archived WAL) | Any failure, or nothing archived for 15 minutes. |
-| `/health` | Not 200 for 2 minutes. |
-| eTIMS outbox | Any submission needing attention (shown on the eTIMS screen). Also an alert when a sale cannot be signed within 24 hours: KRA expects invoices to be fiscalised when issued. |
-| Integration inbox | Failed events older than 1 hour. |
-| Email outbox | Failed messages. |
+The API watches its own work queues. Every five minutes it counts each tenant's queues and, for each one that needs a person, logs a warning that names the signal (for example `Operations alert etims.unsigned_over_day: 2 for tenant …`). The same counts are published as metrics and on `/health/operations`.
+
+| Signal | Where it shows | Alert when |
+|---|---|---|
+| `backup.sh` exit code | The backup host | Not 0, or no new backup in 26 hours. |
+| `restore-test.sh` exit code | The backup host | Not 0, or no PASS in 8 days. |
+| WAL archiving (`pg_stat_archiver.failed_count`, age of the last archived WAL) | PostgreSQL | Any failure, or nothing archived for 15 minutes. |
+| `/health` (the API and its database) | Through Nginx | Not 200 for 2 minutes. |
+| `/health/operations` (the work queues) | The API port only; Nginx does not expose it | `Degraded` means a queue needs a person; 503 means the checks have stopped (no check for 15 minutes). |
+| eTIMS submissions failing repeatedly | `etims.retrying`, metric `ecosys.finance.etims.retrying` | Above 0. |
+| eTIMS sales unsigned for 24 hours | `etims.unsigned_over_day`, metric `ecosys.finance.etims.unsigned_over_day` | Above 0. KRA expects invoices to be fiscalised when issued. |
+| eTIMS rejections this week | `etims.rejected`, metric `ecosys.finance.etims.rejected` | Above 0. |
+| Integration inbox | `integration.failed`, metric `ecosys.finance.integration.failed` | Failed events older than 1 hour. |
+| Email outbox | `email.failed`, metric `ecosys.finance.email.failed` | Failed messages this week. |
+| M-Pesa payments not posted | `mpesa.unposted`, metric `ecosys.finance.mpesa.unposted` | Received but not posted for 15 minutes. |
+| M-Pesa suspense | Metric `ecosys.finance.mpesa.suspense` | Not an alert by itself: watch the trend, and clear suspense in the daily routine. |
+| The queue check itself | Metric `ecosys.finance.operations.check_age` (seconds) | Over 900. |
+
+**Logs** go to the console as JSON, one object per line, with UTC timestamps and scopes (the request id and path), ready for any log collector. Development keeps the plain format. Alert on warnings whose message starts `Operations alert`.
+
+**Metrics and traces** are sent over OpenTelemetry (OTLP) when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, with `OTEL_SERVICE_NAME` (default `ecosys-finance-api`). They cover HTTP requests, outgoing calls (KRA, Safaricom, mail), the .NET runtime, database commands and the queue counts above. Health probes and M-Pesa callbacks are not traced, because a callback's path carries its secret.
 
 ## Disaster recovery runbook
 

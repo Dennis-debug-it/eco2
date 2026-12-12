@@ -445,3 +445,15 @@ People who can read the ledger record explanations against the account and perio
 - **Planner statistics:** extended statistics on (tenant, company) for lines and journals. Company determines tenant. Without them, PostgreSQL halves the row estimate for a large company and picks slow plans.
 - **Ledger paging:** the account ledger is paged by keyset, in (date, journal number, line number) order, 1,000 lines by default. The cursor is opaque. Opening and closing balances cover the whole range, and each page also gives its own opening balance, so running balances continue across pages. Exports read every page, up to 200,000 lines.
 - **Throughput is measured at a steady rate:** latency from clients sending flat out measures the queue, not the service. The target is checked with `baseline.py --rate 50`.
+
+## 35. Monitoring
+
+**Implemented.** The signals and alerts are in [operations.md](operations.md#monitoring-and-alerts).
+
+- **The API checks its own queues:** a background service counts each tenant's eTIMS, integration, email and M-Pesa queues every five minutes, under row-level security, the same way the eTIMS outbox walks tenants.
+- **Three outputs from one count:** a warning log line per alert, named by signal, for log-based alerting; gauges on the `Ecosys.Finance` meter; and `/health/operations`, which reports Degraded rather than failing, so a backed-up queue never takes the API out of a load balancer.
+- **Liveness stays narrow:** `/health` checks only the database. A queue that needs a person is not a reason to restart the API.
+- **Standard telemetry, off by default:** OpenTelemetry over OTLP, switched on by the standard environment variable, so any backend (Grafana, Azure Monitor, Datadog and others) can receive it without a code change.
+- **Secrets stay out of traces:** M-Pesa callback paths and health probes are filtered before tracing.
+- **JSON console logs** in every environment except Development.
+

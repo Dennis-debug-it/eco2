@@ -32,7 +32,9 @@ if (builder.Configuration.GetValue("BackgroundJobs:Enabled", true))
     builder.Services.AddHostedService<Ecosys.Finance.Infrastructure.Services.Banking.MpesaRetryService>();
     builder.Services.AddHostedService<Ecosys.Finance.Infrastructure.Services.Etims.EtimsOutboxService>();
     builder.Services.AddHostedService<Ecosys.Finance.Infrastructure.Services.Scheduling.SchedulerService>();
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<Ecosys.Finance.Infrastructure.Services.Monitoring.OperationsMonitorService>());
 }
+builder.Services.AddFinanceTelemetry(builder.Configuration);
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -40,7 +42,9 @@ builder.Services.AddProblemDetails();
 builder.Services.AddFinanceRateLimits(builder.Configuration);
 builder.Services.AddExceptionHandler<ExceptionHandler>();
 builder.Services.AddOpenApi();
-builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", tags: [HealthEndpoints.Live])
+    .AddCheck<OperationsHealthCheck>("operations", tags: [HealthEndpoints.Operations]);
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy =>
@@ -79,7 +83,9 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
-app.MapHealthChecks("/health").AllowAnonymous();
+app.MapFinanceHealthChecks();
+// Creates the finance meter's gauges.
+app.Services.GetRequiredService<Ecosys.Finance.Infrastructure.Services.Monitoring.FinanceMetrics>();
 
 if (app.Environment.IsDevelopment())
 {
