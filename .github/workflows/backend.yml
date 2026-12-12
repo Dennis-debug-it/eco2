@@ -96,7 +96,7 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
       PGDATABASE: ecosys_finance
-      BACKUP_DIR: ${{ runner.temp }}/backups
+      BACKUP_DIR: /tmp/ecosys-backups
       DOTNET_NOLOGO: "true"
       DOTNET_CLI_TELEMETRY_OPTOUT: "true"
     steps:
