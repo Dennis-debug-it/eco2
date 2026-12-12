@@ -1,0 +1,43 @@
+# Weekly update proposals for every dependency in the repository, grouped so a week brings a few pull requests,
+# not dozens. Security updates for a known vulnerability arrive as soon as GitHub publishes the advisory.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Africa/Nairobi
+    groups:
+      microsoft:
+        patterns: ["Microsoft.*", "System.*", "Npgsql*", "EFCore.*"]
+      tests:
+        patterns: ["xunit*", "coverlet.*", "Microsoft.NET.Test.Sdk"]
+    ignore:
+      # Pinned on purpose: 6.5.0 and later are AGPL-3.0 and need a commercial licence key (docs/decisions.md, "Documents").
+      - dependency-name: PDFsharp-MigraDoc
+        versions: [">= 6.5.0"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Africa/Nairobi
+    groups:
+      react:
+        patterns: ["react", "react-dom", "@types/react*", "react-router"]
+      build-and-test:
+        patterns: ["vite", "vitest", "@vitejs/*", "typescript", "tailwindcss", "@tailwindcss/*", "@testing-library/*", "jsdom", "@playwright/*"]
+
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Africa/Nairobi
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
